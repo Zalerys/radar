@@ -12,10 +12,10 @@ from app import bot as botmod  # noqa: E402
 from app.config import Secrets, charger_config  # noqa: E402
 from app.db import DB  # noqa: E402
 from app.main import a_faire  # noqa: E402
-from app.score import classer, eliminee, score_mots  # noqa: E402
+from app.score import classer, ecart_anglais, ecart_niveau, eliminee, score_mots  # noqa: E402
 from app.sources.francetravail import convertir  # noqa: E402
 from app.sources.linkedin import analyser_fiche, analyser_recherche  # noqa: E402
-from app.texte import cle_offre, detecter_contrat, salaire_max_k  # noqa: E402
+from app.texte import cle_offre, detecter_contrat, intitules, salaire_max_k  # noqa: E402
 from app.tournee import Tournee, fusionner, message  # noqa: E402
 
 FIX = RACINE / "tests" / "fixtures"
@@ -99,6 +99,40 @@ class Score(unittest.TestCase):
         self.assertGreater(moyen[0], loin[0])
         self.assertGreaterEqual(bon[0], CFG["seuil_mots"])
         self.assertIn("React", bon[1])
+
+    def test_autres_intitules(self):
+        p = dict(PROFIL, autres=["Intégrateur web"])
+        sans = score_mots(offre(title="Intégrateur web H/F", description="HTML, CSS, React"), PROFIL)
+        avec = score_mots(offre(title="Intégrateur web H/F", description="HTML, CSS, React"), p)
+        self.assertGreater(avec[0], sans[0])
+        self.assertIn("Intégrateur web", avec[1])
+        self.assertEqual(intitules(dict(PROFIL, autres=["développeur WEB", "Dev front", "trop"])),
+                         [PROFIL["metier"], "Dev front"])  # doublon du métier écarté, 2 autres au plus
+
+    def test_niveau(self):
+        deb = dict(PROFIL, niveau="debutant")
+        senior = offre(title="Développeur web senior", description="React")
+        ans = offre(title="Développeur web", description="React. 5 ans d'expérience minimum exigés.")
+        simple = offre(title="Développeur web", description="React, débutants bienvenus")
+        self.assertEqual(ecart_niveau(senior, deb), 30)
+        self.assertEqual(ecart_niveau(ans, deb), 30)
+        self.assertEqual(ecart_niveau(simple, deb), 0)
+        self.assertEqual(ecart_niveau(senior, PROFIL), 0)  # niveau non précisé : rien
+        self.assertEqual(ecart_niveau(offre(title="Développeur web junior"), dict(PROFIL, niveau="senior")), 25)
+        cdp = dict(PROFIL, metier="Chef de projet", niveau="debutant")
+        self.assertEqual(ecart_niveau(offre(title="Chef de projet digital"), cdp), 0)
+        self.assertGreater(score_mots(simple, deb)[0], score_mots(senior, deb)[0])
+
+    def test_anglais(self):
+        exige = offre(title="Développeur web", description="React. Anglais courant indispensable.")
+        en = offre(title="Web developer", description=" ".join(["We are looking for a developer with React and "
+                                                                 "you will join our team and work with the best"] * 3))
+        fr = offre(title="Développeur web", description="React, équipe sympa, anglais technique apprécié.")
+        self.assertEqual(ecart_anglais(exige, dict(PROFIL, anglais="aucun")), 30)
+        self.assertEqual(ecart_anglais(exige, dict(PROFIL, anglais="scolaire")), 15)
+        self.assertEqual(ecart_anglais(en, dict(PROFIL, anglais="scolaire")), 15)
+        self.assertEqual(ecart_anglais(fr, dict(PROFIL, anglais="aucun")), 0)
+        self.assertEqual(ecart_anglais(exige, dict(PROFIL, anglais="courant")), 0)
 
     def test_repli_sans_cle(self):
         out = classer([offre(title="Développeur web React", key="a"), offre(title="Boulanger", key="b")],
@@ -230,19 +264,28 @@ class Conversation(unittest.TestCase):
     def test_parcours_complet(self):
         self.b.traiter(msg(2, "/start SOLEIL42"))
         self.b.traiter(msg(2, "Développeur web"))
+        self.b.traiter(msg(2, "Intégrateur web, développeur front, dev fullstack"))
         self.b.traiter(msg(2, "lyon"))
         self.b.traiter(bouton(2, "rayon:30"))
         self.b.traiter(bouton(2, "ct:CDI"))
         self.b.traiter(bouton(2, "ct:CDD"))
         self.b.traiter(bouton(2, "ct:CDD"))
         self.b.traiter(bouton(2, "ct:ok"))
+        self.b.traiter(bouton(2, "niv:debutant"))
         self.b.traiter(msg(2, "42 k€"))
         self.b.traiter(msg(2, "React, Node, télétravail"))
         self.b.traiter(bouton(2, "skip:exclus"))
+        self.b.traiter(msg(2, "courant"))  # texte au lieu d'un bouton : on redemande
+        self.assertEqual(self.db.user(2)["step"], "anglais")
+        self.b.traiter(bouton(2, "ang:scolaire"))
         self.b.traiter(bouton(2, "skip:cv"))
         u = self.db.user(2)
         p = u["profile"]
         self.assertEqual(p["metier"], "Développeur web")
+        self.assertEqual(p["autres"], ["Intégrateur web", "développeur front"])  # 2 au plus
+        self.assertEqual(p["niveau"], "debutant")
+        self.assertEqual(p["anglais"], "scolaire")
+        self.assertIn("Débutant", self.tg.envois[-1][1])
         self.assertEqual(p["ville"]["insee"], "69123")
         self.assertEqual(p["rayon"], 30)
         self.assertEqual(p["contrats"], ["CDI"])

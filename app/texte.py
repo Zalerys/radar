@@ -12,6 +12,19 @@ CONTRATS = {
     "INTERIM": "Intérim",
 }
 
+NIVEAUX = {
+    "debutant": "Débutant (0-2 ans)",
+    "confirme": "Confirmé (3-5 ans)",
+    "senior": "Senior (6 ans et +)",
+}
+ANGLAIS = {
+    "aucun": "Pas d'anglais",
+    "scolaire": "Scolaire",
+    "courant": "Courant",
+    "bilingue": "Bilingue",
+}
+AUTRES_MAX = 2  # intitulés en plus du métier (chacun coûte une recherche France Travail)
+
 MOTS_VIDES = {"de", "du", "des", "la", "le", "les", "et", "en", "a", "au", "aux", "un", "une", "pour", "d", "l",
               "h", "f", "hf", "fh", "x", "cdi", "cdd", "the", "and", "of"}
 
@@ -110,6 +123,17 @@ def html_vers_texte(s: str) -> str:
     s = re.sub(r"[ \t\r\f\v]+", " ", s)
     s = re.sub(r"\n\s*\n+", "\n", s)
     return s.strip()
+
+
+def intitules(p: dict) -> list:
+    """Métier + autres intitulés du profil, sans doublon, métier en premier."""
+    out, vus = [], set()
+    for t in [p.get("metier")] + list(p.get("autres") or [])[:AUTRES_MAX]:
+        n = norm(t or "")
+        if n and n not in vus:
+            vus.add(n)
+            out.append((t or "").strip())
+    return out
 
 
 def liste_mots(s: str) -> list:

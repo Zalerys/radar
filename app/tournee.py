@@ -5,14 +5,14 @@ from datetime import datetime
 from .ia import NOMS, joignable, ordre
 from .journal import log
 from .score import classer
-from .texte import CONTRATS, echapper, norm, salaire_max_k
+from .texte import CONTRATS, echapper, intitules, norm, salaire_max_k
 
 FENETRE_MAX_S = 80 * 3600  # le lundi on rattrape le week-end, jamais plus de ~3 jours
 
 
 def cle_recherche(p: dict) -> str:
     v = p.get("ville") or {}
-    return "|".join([norm(p.get("metier")), v.get("insee") or norm(v.get("nom")), str(p.get("rayon") or 20),
+    return "|".join([",".join(sorted(norm(t) for t in intitules(p))), v.get("insee") or norm(v.get("nom")), str(p.get("rayon") or 20),
                      ",".join(sorted(p.get("contrats") or []))])
 
 
@@ -61,17 +61,19 @@ class Tournee:
 
         for ck, p in recherches.items():
             lot = []
-            if self.ft:
-                try:
-                    r = self.ft.chercher(p, fenetre)
-                    log(f"  France Travail « {p['metier']} » : {len(r)} offre(s)")
+            for nom in intitules(p):  # une recherche par intitulé (métier + autres noms)
+                q = {**p, "metier": nom}
+                if self.ft:
+                    try:
+                        r = self.ft.chercher(q, fenetre)
+                        log(f"  France Travail « {nom} » : {len(r)} offre(s)")
+                        lot += r
+                    except Exception as e:
+                        log("  France Travail en échec :", type(e).__name__, str(e)[:150])
+                if self.li:
+                    r = self.li.chercher(q, fenetre)
+                    log(f"  LinkedIn « {nom} » : {len(r)} offre(s)")
                     lot += r
-                except Exception as e:
-                    log("  France Travail en échec :", type(e).__name__, str(e)[:150])
-            if self.li:
-                r = self.li.chercher(p, fenetre)
-                log(f"  LinkedIn « {p['metier']} » : {len(r)} offre(s)")
-                lot += r
             for o in fusionner(lot):
                 self.db.enregistrer_offre(o, ck)
 

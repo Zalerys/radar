@@ -5,13 +5,18 @@ import re
 
 from .journal import log
 from .telegram import TelegramErreur
-from .texte import CONTRATS, echapper, liste_mots
+from .texte import ANGLAIS, AUTRES_MAX, CONTRATS, NIVEAUX, echapper, liste_mots
 
 RAYONS = [10, 20, 30, 50, 100]
 ESSAIS_MAX = 5
-ORDRE = ["metier", "ville", "rayon", "contrats", "salaire", "mots", "exclus", "cv"]
+ORDRE = ["metier", "autres", "ville", "rayon", "contrats", "niveau", "salaire", "mots", "exclus", "anglais", "cv"]
+TEXTE_LIBRE = ("metier", "autres", "ville", "salaire", "mots", "exclus")
+A_BOUTONS = ("rayon", "contrats", "niveau", "anglais", "cv")
 LIBELLES = {
     "metier": "Métier",
+    "autres": "Autres noms",
+    "niveau": "Niveau",
+    "anglais": "Anglais",
     "ville": "Ville",
     "rayon": "Rayon",
     "contrats": "Contrat",
@@ -57,8 +62,12 @@ def resume_profil(p: dict, cv: bool) -> str:
             return ", ".join(CONTRATS[c] for c in v) if v else "tous"
         if champ == "salaire":
             return f"{v} k€ brut/an" if v else "non précisé"
-        if champ in ("mots", "exclus"):
+        if champ in ("mots", "exclus", "autres"):
             return echapper(", ".join(v)) if v else "—"
+        if champ == "niveau":
+            return NIVEAUX.get(v or "", "peu importe")
+        if champ == "anglais":
+            return ANGLAIS.get(v or "", "—")
         if champ == "cv":
             return "envoyé" if cv else "non"
         return echapper(v) if v else "—"
@@ -107,9 +116,9 @@ class Bot:
         etape = u["step"] or ""
         if etape.startswith("ville_choix"):
             etape = "ville"
-        if etape in ("metier", "ville", "salaire", "mots", "exclus"):
+        if etape in TEXTE_LIBRE:
             return self._reponse(u, etape, texte)
-        if etape in ("rayon", "contrats", "cv"):
+        if etape in A_BOUTONS:
             return self._envoyer(cid, "Utilise les boutons du message ci-dessus 🙂")
         self._envoyer(cid, "Je ne comprends que les commandes : /profil, /stop, /reprendre, /supprimer, /aide.")
 
@@ -191,6 +200,18 @@ class Bot:
         passer = [[{"text": "Passer", "callback_data": f"skip:{champ}"}]]
         if champ == "metier":
             self._envoyer(cid, "Quel <b>métier</b> ou poste cherches-tu ? (ex. « développeur web », « comptable »)")
+        elif champ == "autres":
+            self._envoyer(cid, f"Ce métier s'annonce-t-il sous <b>d'autres noms</b> ? Jusqu'à {AUTRES_MAX}, séparés par "
+                               "une virgule (ex. « intégrateur web, développeur front »). Je les chercherai aussi.",
+                          passer)
+        elif champ == "niveau":
+            self._envoyer(cid, "Ton <b>niveau d'expérience</b> dans ce métier ?",
+                          [[{"text": t, "callback_data": f"niv:{c}"}] for c, t in NIVEAUX.items()]
+                          + [[{"text": "Peu importe", "callback_data": "niv:x"}]])
+        elif champ == "anglais":
+            self._envoyer(cid, "Ton <b>niveau d'anglais</b> ? (pour écarter les offres qui en demandent plus)",
+                          [[{"text": t, "callback_data": f"ang:{c}"} for c, t in list(ANGLAIS.items())[:2]],
+                           [{"text": t, "callback_data": f"ang:{c}"} for c, t in list(ANGLAIS.items())[2:]]])
         elif champ == "ville":
             self._envoyer(cid, "Dans quelle <b>ville</b> ?")
         elif champ == "rayon":
@@ -243,6 +264,8 @@ class Bot:
             p["salaire"] = int(round(v))
         elif champ in ("mots", "exclus"):
             p[champ] = liste_mots(texte)
+        elif champ == "autres":
+            p["autres"] = [t[:80] for t in liste_mots(texte) if len(t) >= 2][:AUTRES_MAX]
         self._fin_champ(cid, p, champ)
 
     def _ville(self, u, texte):
@@ -335,12 +358,18 @@ class Bot:
         if genre == "skip" and u["step"] == val:
             if val == "salaire":
                 p["salaire"] = None
-            elif val in ("mots", "exclus"):
+            elif val in ("mots", "exclus", "autres"):
                 p[val] = []
             return self._fin_champ(cid, p, val)
         if genre == "rayon" and u["step"] == "rayon" and val.isdigit():
             p["rayon"] = int(val)
             return self._fin_champ(cid, p, "rayon")
+        if genre == "niv" and u["step"] == "niveau" and (val in NIVEAUX or val == "x"):
+            p["niveau"] = val if val in NIVEAUX else None
+            return self._fin_champ(cid, p, "niveau")
+        if genre == "ang" and u["step"] == "anglais" and val in ANGLAIS:
+            p["anglais"] = val
+            return self._fin_champ(cid, p, "anglais")
         if genre == "ville" and u["step"] == "ville_choix" and val.isdigit():
             return self._choisir_ville(cid, int(val))
         if genre == "ct" and u["step"] == "contrats":
