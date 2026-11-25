@@ -1,0 +1,275 @@
+import json
+import sys
+import unittest
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+RACINE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(RACINE))
+
+from app import bot as botmod  # noqa: E402
+from app.config import Secrets, charger_config  # noqa: E402
+from app.db import DB  # noqa: E402
+from app.main import a_faire  # noqa: E402
+from app.score import classer, eliminee, score_mots  # noqa: E402
+from app.sources.francetravail import convertir  # noqa: E402
+from app.sources.linkedin import analyser_fiche, analyser_recherche  # noqa: E402
+from app.texte import cle_offre, detecter_contrat, salaire_max_k  # noqa: E402
+from app.tournee import Tournee, fusionner, message  # noqa: E402
+
+FIX = RACINE / "tests" / "fixtures"
+CFG = charger_config()
+PARIS = ZoneInfo("Europe/Paris")
+
+
+class Texte(unittest.TestCase):
+    def test_cle_identique_entre_sources(self):
+        a = cle_offre("CGI", "Développeur(se) Java F/H", "Lyon, Auvergne-Rhône-Alpes, France")
+        b = cle_offre("CGI France", "Développeur(se) Java (H/F)", "69 - Lyon 3e")
+        self.assertEqual(a, b)
+
+    def test_contrat(self):
+        self.assertEqual(detecter_contrat("Alternance - Développeur web"), "ALT")
+        self.assertEqual(detecter_contrat("Stagiaire comptable"), "STAGE")
+        self.assertEqual(detecter_contrat("Développeur CDI"), "CDI")
+        self.assertEqual(detecter_contrat("Développeur web"), "")
+
+    def test_salaire(self):
+        self.assertEqual(salaire_max_k("Annuel de 45000.0 Euros à 55000.0 Euros sur 12 mois"), 55)
+        self.assertEqual(salaire_max_k("65-75 k€"), 75)
+        self.assertEqual(salaire_max_k("Mensuel de 2500 Euros"), 30)
+        self.assertEqual(salaire_max_k("45 000 € - 52 000 €"), 52)
+        self.assertIsNone(salaire_max_k("Selon profil"))
+
+
+class Sources(unittest.TestCase):
+    def test_linkedin_recherche(self):
+        offres = analyser_recherche((FIX / "linkedin_recherche.html").read_text(encoding="utf-8"))
+        self.assertEqual(len(offres), 10)
+        o = offres[0]
+        self.assertTrue(o["source_id"].isdigit())
+        self.assertTrue(o["title"] and o["company"] and o["location"])
+        self.assertTrue(o["url"].endswith(o["source_id"]))
+
+    def test_linkedin_fiche(self):
+        f = analyser_fiche((FIX / "linkedin_fiche.html").read_text(encoding="utf-8"))
+        self.assertGreater(len(f["description"]), 300)
+        self.assertEqual(f["type_emploi"], "Temps plein")
+
+    def test_france_travail(self):
+        r = {"id": "201ABCD", "intitule": "Développeur web H/F", "description": "PHP, Symfony",
+             "entreprise": {"nom": "ACME"}, "lieuTravail": {"libelle": "69 - Lyon 2e"},
+             "typeContrat": "CDI", "salaire": {"libelle": "Annuel de 38000 Euros à 42000 Euros"},
+             "dateCreation": "2026-11-25T06:00:00.000Z"}
+        o = convertir(r)
+        self.assertEqual(o["contract"], "CDI")
+        self.assertIn("201ABCD", o["url"])
+        self.assertEqual(o["key"], cle_offre("ACME", "Développeur web", "Lyon"))
+        self.assertEqual(convertir({**r, "alternance": True})["contract"], "ALT")
+
+
+PROFIL = {"metier": "développeur web", "ville": {"nom": "Lyon", "insee": "69123", "cp": "69001", "dep": "69"},
+          "rayon": 20, "contrats": ["CDI"], "salaire": 40, "mots": ["React", "Node"], "exclus": ["commercial"]}
+
+
+def offre(**k):
+    base = {"key": k.get("title", "x"), "source": "linkedin", "source_id": "1", "title": "Développeur web",
+            "company": "ACME", "location": "Lyon", "contract": None, "salary": None, "url": "https://x/1",
+            "description": ""}
+    base.update(k)
+    return base
+
+
+class Score(unittest.TestCase):
+    def test_eliminations(self):
+        self.assertIsNotNone(eliminee(offre(title="Alternance développeur web"), PROFIL))
+        self.assertIsNotNone(eliminee(offre(contract="CDD"), PROFIL))
+        self.assertIsNotNone(eliminee(offre(title="Développeur web / commercial"), PROFIL))
+        self.assertIsNotNone(eliminee(offre(salary="28 000 €"), PROFIL))
+        self.assertIsNone(eliminee(offre(contract="CDI", salary="45-50 k€"), PROFIL))
+
+    def test_ordre_mots(self):
+        bon = score_mots(offre(title="Développeur web React", description="React, Node.js, CDI"), PROFIL)
+        moyen = score_mots(offre(title="Développeur Java"), PROFIL)
+        loin = score_mots(offre(title="Chef de projet marketing"), PROFIL)
+        self.assertGreater(bon[0], moyen[0])
+        self.assertGreater(moyen[0], loin[0])
+        self.assertGreaterEqual(bon[0], CFG["seuil_mots"])
+        self.assertIn("React", bon[1])
+
+    def test_repli_sans_cle(self):
+        out = classer([offre(title="Développeur web React", key="a"), offre(title="Boulanger", key="b")],
+                      PROFIL, "", "", CFG)
+        self.assertEqual(out[0]["key"], "a")
+        self.assertFalse(out[0]["ia"])
+
+    def test_mistral_simule(self):
+        class R:
+            status_code = 200
+
+            def json(self):
+                return {"choices": [{"message": {"content": json.dumps(
+                    {"offres": [{"id": "0", "note": 30, "pourquoi": "Bof"}, {"id": "1", "note": 90, "pourquoi": "Top"}]})}}]}
+
+        class S:
+            def post(self, *a, **k):
+                self.corps = k["json"]
+                return R()
+
+        s = S()
+        out = classer([offre(title="Développeur web React", key="a"), offre(title="Développeur web", key="b")],
+                      PROFIL, "", "cle", CFG, session=s)
+        self.assertEqual(out[0]["key"], "b")
+        self.assertEqual(out[0]["why"], "Top")
+        self.assertTrue(out[0]["ia"])
+
+
+class FauxTG:
+    def __init__(self):
+        self.envois = []
+
+    def envoyer(self, cid, texte, boutons=None):
+        self.envois.append((cid, texte, boutons))
+        return {"message_id": len(self.envois)}
+
+    def modifier(self, cid, mid, texte, boutons=None):
+        self.envois.append((cid, texte, boutons))
+
+    def repondre_bouton(self, *a):
+        pass
+
+    def telecharger(self, fid):
+        raise AssertionError
+
+
+def msg(cid, texte):
+    return {"message": {"chat": {"id": cid, "type": "private"}, "from": {"first_name": "Léa"}, "text": texte}}
+
+
+def bouton(cid, data):
+    return {"callback_query": {"id": "q", "data": data, "message": {"chat": {"id": cid}, "message_id": 1}}}
+
+
+class Conversation(unittest.TestCase):
+    def setUp(self):
+        self.db = DB(":memory:")
+        self.tg = FauxTG()
+        self.b = botmod.Bot(self.tg, self.db, Secrets({"CODE_INVITATION": "Soleil42"}))
+        self.b.geo = lambda nom: [{"nom": "Lyon", "insee": "69123", "cp": "69001", "dep": "69"}]
+
+    def test_mauvais_code_puis_silence(self):
+        self.b.traiter(msg(1, "/start"))
+        for _ in range(6):
+            self.b.traiter(msg(1, "faux"))
+        n = len(self.tg.envois)
+        self.b.traiter(msg(1, "soleil42"))
+        self.assertEqual(len(self.tg.envois), n)  # bloqué après 5 essais
+        self.assertFalse(self.db.user(1)["invited"])
+
+    def test_parcours_complet(self):
+        self.b.traiter(msg(2, "/start SOLEIL42"))
+        self.b.traiter(msg(2, "Développeur web"))
+        self.b.traiter(msg(2, "lyon"))
+        self.b.traiter(bouton(2, "rayon:30"))
+        self.b.traiter(bouton(2, "ct:CDI"))
+        self.b.traiter(bouton(2, "ct:CDD"))
+        self.b.traiter(bouton(2, "ct:CDD"))
+        self.b.traiter(bouton(2, "ct:ok"))
+        self.b.traiter(msg(2, "42 k€"))
+        self.b.traiter(msg(2, "React, Node, télétravail"))
+        self.b.traiter(bouton(2, "skip:exclus"))
+        self.b.traiter(bouton(2, "skip:cv"))
+        u = self.db.user(2)
+        p = u["profile"]
+        self.assertEqual(p["metier"], "Développeur web")
+        self.assertEqual(p["ville"]["insee"], "69123")
+        self.assertEqual(p["rayon"], 30)
+        self.assertEqual(p["contrats"], ["CDI"])
+        self.assertEqual(p["salaire"], 42)
+        self.assertEqual(p["mots"], ["React", "Node", "télétravail"])
+        self.assertEqual(p["exclus"], [])
+        self.assertTrue(u["active"])
+        self.assertIsNone(u["step"])
+        self.assertFalse(any(k.startswith("_") for k in p))
+        self.assertIn("Profil enregistré", self.tg.envois[-1][1])
+
+        self.b.traiter(msg(2, "/stop"))
+        self.assertFalse(self.db.user(2)["active"])
+        self.b.traiter(msg(2, "/profil"))
+        self.b.traiter(bouton(2, "edit:metier"))
+        self.b.traiter(msg(2, "Développeur React"))
+        u = self.db.user(2)
+        self.assertEqual(u["profile"]["metier"], "Développeur React")
+        self.assertFalse(u["active"])  # modifier ne relance pas les envois
+        self.assertEqual(u["profile"]["rayon"], 30)
+        self.b.traiter(msg(2, "/reprendre"))
+        self.assertTrue(self.db.user(2)["active"])
+        self.b.traiter(msg(2, "/supprimer"))
+        self.b.traiter(bouton(2, "del:oui"))
+        self.assertIsNone(self.db.user(2))
+
+
+class FauteSource:
+    def __init__(self, offres):
+        self.offres = offres
+        self.requetes = 0
+
+    def chercher(self, p, fenetre):
+        return [dict(o) for o in self.offres]
+
+    def fiche(self, jid):
+        return {"description": "React et Node au quotidien", "contract": "CDI"}
+
+
+class Planning(unittest.TestCase):
+    def test_horaires(self):
+        db = DB(":memory:")
+        lundi = datetime(2026, 11, 30, 5, 0, tzinfo=PARIS)
+        self.assertEqual(a_faire(lundi, CFG, db), [])
+        self.assertEqual(a_faire(lundi.replace(hour=6), CFG, db), ["collecte"])
+        db.set("collecte:jour", "2026-11-30")
+        self.assertEqual(a_faire(lundi.replace(hour=7), CFG, db), [])
+        self.assertEqual(a_faire(lundi.replace(hour=8, minute=1), CFG, db), ["envoi"])
+        db.set("envoi:jour", "2026-11-30")
+        self.assertEqual(a_faire(lundi.replace(hour=9), CFG, db), [])
+        samedi = datetime(2026, 11, 28, 8, 30, tzinfo=PARIS)
+        self.assertEqual(a_faire(samedi, CFG, db), [])
+        mardi_tard = datetime(2026, 12, 1, 12, 0, tzinfo=PARIS)
+        self.assertEqual(a_faire(mardi_tard, CFG, db), [])
+        mardi_redemarrage = datetime(2026, 12, 1, 9, 0, tzinfo=PARIS)
+        self.assertEqual(a_faire(mardi_redemarrage, CFG, db), ["collecte", "envoi"])
+
+    def test_tournee_sans_doublon(self):
+        db = DB(":memory:")
+        db.user_ou_nouveau(5, "Léa")
+        db.maj_user(5, invited=1, active=1, profile=PROFIL)
+        li = [offre(title="Développeur web React", source_id="11", company="CGI", key=cle_offre("CGI", "Développeur web React", "Lyon")),
+              offre(title="Boulanger", source_id="12", key=cle_offre("ACME", "Boulanger", "Lyon"))]
+        ft = [{**li[0], "source": "francetravail", "source_id": "FT1", "description": "React, Node", "contract": "CDI",
+               "location": "69 - Lyon 2e", "key": cle_offre("CGI", "Développeur web React (H/F)", "69 - Lyon 2e")}]
+        self.assertEqual(len(fusionner(li + ft)), 2)
+        t = Tournee(db, CFG, Secrets({}), linkedin=FauteSource(li), francetravail=FauteSource(ft))
+        t.collecter("2026-11-30")
+        tg = FauxTG()
+        t.envoyer(tg, "2026-11-30")
+        self.assertEqual(len(tg.envois), 1)
+        texte = tg.envois[0][1]
+        self.assertIn("Développeur web React", texte)
+        self.assertNotIn("Boulanger", texte)
+        # le lendemain, la même offre revient : elle n'est pas renvoyée
+        t.collecter("2026-12-01")
+        tg2 = FauxTG()
+        t.envoyer(tg2, "2026-12-01")
+        self.assertEqual(tg2.envois, [])
+
+    def test_message_echappe(self):
+        u = {"first_name": "<Léa>"}
+        txt = message(u, [{**offre(title="Dev <script>", contract="CDI", salary="45 k€"), "why": "a & b"}])
+        self.assertIn("&lt;Léa&gt;", txt)
+        self.assertIn("&lt;script&gt;", txt)
+        self.assertIn("a &amp; b", txt)
+
+
+if __name__ == "__main__":
+    unittest.main()

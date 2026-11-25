@@ -1,0 +1,160 @@
+"""Tournée de nuit (collecte + tri) et envoi du matin."""
+import time
+from datetime import datetime
+
+from .journal import log
+from .score import classer
+from .texte import CONTRATS, echapper, norm, salaire_max_k
+
+FENETRE_MAX_S = 80 * 3600  # le lundi on rattrape le week-end, jamais plus de ~3 jours
+
+
+def cle_recherche(p: dict) -> str:
+    v = p.get("ville") or {}
+    return "|".join([norm(p.get("metier")), v.get("insee") or norm(v.get("nom")), str(p.get("rayon") or 20),
+                     ",".join(sorted(p.get("contrats") or []))])
+
+
+def fusionner(offres: list) -> list:
+    """Dédoublonne sur la clé (entreprise + titre + ville) ; garde la version la plus riche."""
+    par_cle = {}
+    for o in offres:
+        ex = par_cle.get(o["key"])
+        if ex is None:
+            par_cle[o["key"]] = dict(o)
+        else:
+            for champ in ("description", "salary", "contract"):
+                if not ex.get(champ) and o.get(champ):
+                    ex[champ] = o[champ]
+    return list(par_cle.values())
+
+
+class Tournee:
+    def __init__(self, db, cfg, secrets, linkedin=None, francetravail=None, session=None):
+        self.db = db
+        self.cfg = cfg
+        self.secrets = secrets
+        self.li = linkedin
+        self.ft = francetravail
+        self.session = session
+
+    def fenetre_s(self, maintenant):
+        dernier = float(self.db.get("collecte:fin", 0) or 0)
+        if not dernier:
+            return 24 * 3600
+        return int(min(FENETRE_MAX_S, max(6 * 3600, maintenant - dernier + 1800)))
+
+    def collecter(self, jour: str):
+        debut = time.time()
+        amis = [u for u in self.db.amis_actifs() if u["profile"].get("metier") and u["profile"].get("ville")]
+        if not amis:
+            log("Collecte : aucun ami actif")
+            self.db.set("collecte:jour", jour)
+            self.db.set("collecte:fin", time.time())
+            return
+        fenetre = self.fenetre_s(debut)
+        recherches = {}
+        for u in amis:
+            recherches.setdefault(cle_recherche(u["profile"]), u["profile"])
+        log(f"Collecte {jour} : {len(amis)} ami(s), {len(recherches)} recherche(s), fenêtre {fenetre // 3600} h")
+
+        for ck, p in recherches.items():
+            lot = []
+            if self.ft:
+                try:
+                    r = self.ft.chercher(p, fenetre)
+                    log(f"  France Travail « {p['metier']} » : {len(r)} offre(s)")
+                    lot += r
+                except Exception as e:
+                    log("  France Travail en échec :", type(e).__name__, str(e)[:150])
+            if self.li:
+                r = self.li.chercher(p, fenetre)
+                log(f"  LinkedIn « {p['metier']} » : {len(r)} offre(s)")
+                lot += r
+            for o in fusionner(lot):
+                self.db.enregistrer_offre(o, ck)
+
+        # tri par ami ; les fiches LinkedIn ne sont lues que pour les meilleures pistes
+        budget_fiches = self.cfg["linkedin"]["fiches_max"] if self.li else 0
+        for u in amis:
+            ck = cle_recherche(u["profile"])
+            cands = self.db.candidats(u["chat_id"], ck, debut)
+            if not cands:
+                self.db.poser_picks(u["chat_id"], jour, [])
+                log(f"  {u['first_name'] or u['chat_id']} : aucune nouvelle offre")
+                continue
+            sans_desc = [o for o in cands if o["source"] == "linkedin" and not o["description"]]
+            if sans_desc and budget_fiches > 0:
+                pre = classer(sans_desc, u["profile"], u["cv_text"] or "", "", self.cfg)
+                for x in pre[: min(budget_fiches, 5)]:
+                    o = self.db.offre(x["key"])
+                    f = self.li.fiche(o["source_id"])
+                    budget_fiches -= 1
+                    if f and f["description"]:
+                        o.update(description=f["description"], contract=f["contract"] or o["contract"])
+                        self.db.enregistrer_offre(o, ck)
+                cands = self.db.candidats(u["chat_id"], ck, debut)
+            classes = classer(cands, u["profile"], u["cv_text"] or "", self.secrets.mistral, self.cfg, self.session)
+            ia = any(x["ia"] for x in classes)
+            seuil = self.cfg["seuil"] if ia else self.cfg["seuil_mots"]
+            retenues = [x for x in classes if x["score"] >= seuil][: self.cfg["offres_par_envoi"]]
+            self.db.poser_picks(u["chat_id"], jour, retenues)
+            log(f"  {u['first_name'] or u['chat_id']} : {len(cands)} candidate(s), {len(retenues)} retenue(s)"
+                f" ({'IA' if ia else 'mots-clés'}, seuil {seuil})")
+
+        self.db.purger(time.time() - self.cfg["garde_offres_jours"] * 86400)
+        self.db.set("collecte:jour", jour)
+        self.db.set("collecte:fin", time.time())
+        if self.li:
+            log(f"Collecte terminée en {int(time.time() - debut)} s ({self.li.requetes} requête(s) LinkedIn)")
+
+    def envoyer(self, tg, jour: str):
+        from .telegram import TelegramErreur
+        total = 0
+        for u in self.db.amis_actifs():
+            picks = self.db.picks(u["chat_id"], jour)
+            if not picks:
+                continue
+            try:
+                tg.envoyer(u["chat_id"], message(u, picks))
+            except TelegramErreur as e:
+                if e.code == 403:
+                    self.db.maj_user(u["chat_id"], active=0)
+                    log(f"{u['chat_id']} a bloqué le bot : mis en pause")
+                else:
+                    log("Envoi en échec :", e)
+                continue
+            for o in picks:
+                self.db.marquer_envoyee(u["chat_id"], o["key"])
+            total += 1
+        self.db.set("envoi:jour", jour)
+        log(f"Envoi {jour} : {total} message(s)")
+
+
+def message(u: dict, picks: list) -> str:
+    prenom = echapper(u.get("first_name") or "")
+    n = len(picks)
+    tete = f"☀️ Bonjour {prenom} ! {n} offre{'s' if n > 1 else ''} pour toi ce matin :" if prenom \
+        else f"☀️ {n} offre{'s' if n > 1 else ''} pour toi ce matin :"
+    blocs = [tete]
+    for i, o in enumerate(picks, 1):
+        infos = [echapper(o["location"] or "")]
+        if o.get("contract") in CONTRATS:
+            infos.append(CONTRATS[o["contract"]])
+        if o.get("salary") and salaire_max_k(o["salary"]):
+            infos.append(echapper(o["salary"])[:40])
+        source = "LinkedIn" if o["source"] == "linkedin" else "France Travail"
+        blocs.append(
+            f"<b>{i}. {echapper(o['title'])}</b>\n"
+            f"🏢 {echapper(o['company'] or '')}\n"
+            f"📍 {' · '.join(x for x in infos if x)}\n"
+            f"💡 {echapper(o['why'] or '')}\n"
+            f"<a href=\"{echapper(o['url'])}\">Voir l'offre</a> ({source})"
+        )
+    blocs.append("<i>/profil pour ajuster ta recherche, /stop pour arrêter.</i>")
+    texte = "\n\n".join(blocs)
+    return texte[:4000]
+
+
+def aujourd_hui(tz) -> datetime:
+    return datetime.now(tz)
