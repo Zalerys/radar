@@ -110,7 +110,7 @@ class Score(unittest.TestCase):
         self.assertGreater(avec[0], sans[0])
         self.assertIn("Intégrateur web", avec[1])
         self.assertEqual(intitules(dict(PROFIL, autres=["développeur WEB", "Dev front", "b", "c", "d", "e", "trop"])),
-                         [PROFIL["metier"], "Dev front", "b", "c", "d", "e"])  # doublon du métier écarté, 5 au plus
+                         [PROFIL["metier"], "Dev front", "b", "c", "d"])  # doublon du métier écarté, 5 lus au plus
 
     def test_niveau(self):
         deb = dict(PROFIL, niveau="debutant")
