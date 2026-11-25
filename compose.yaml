@@ -1,0 +1,14 @@
+services:
+  bot:
+    build: .
+    environment:
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN}"
+      CODE_INVITATION: "${CODE_INVITATION}"
+      FRANCE_TRAVAIL_CLIENT_ID: "${FRANCE_TRAVAIL_CLIENT_ID}"
+      FRANCE_TRAVAIL_CLIENT_SECRET: "${FRANCE_TRAVAIL_CLIENT_SECRET}"
+      MISTRAL_API_KEY: "${MISTRAL_API_KEY}"
+    volumes:
+      - donnees:/data
+
+volumes:
+  donnees:

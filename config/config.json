@@ -1,0 +1,29 @@
+{
+  "fuseau": "Europe/Paris",
+  "heure_collecte": "05:30",
+  "heure_envoi": "08:00",
+  "retard_max_envoi_h": 3,
+  "jours_envoi": [0, 1, 2, 3, 4],
+  "offres_par_envoi": 5,
+  "seuil": 60,
+  "seuil_mots": 40,
+  "candidats_par_ami": 20,
+  "garde_offres_jours": 30,
+  "linkedin": {
+    "actif": true,
+    "pages": 2,
+    "delai_s": 15,
+    "pause_429_s": 120,
+    "fiches_max": 8,
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+  },
+  "francetravail": {
+    "actif": true,
+    "max_resultats": 150
+  },
+  "mistral": {
+    "modele": "mistral-small-latest",
+    "cv_max_caracteres": 3000,
+    "description_max_caracteres": 900
+  }
+}

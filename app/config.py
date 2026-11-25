@@ -1,0 +1,42 @@
+"""Chargement de la configuration (config/config.json) et des secrets (variables d'environnement)."""
+import json
+import os
+import sys
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parent.parent
+CHEMIN_CONFIG = Path(os.environ.get("CONFIG_FILE", RACINE / "config" / "config.json"))
+
+
+def charger_config(chemin: Path = CHEMIN_CONFIG) -> dict:
+    with open(chemin, encoding="utf-8") as f:
+        return json.load(f)
+
+
+class Secrets:
+    def __init__(self, env=None):
+        env = os.environ if env is None else env
+        self.telegram = env.get("TELEGRAM_BOT_TOKEN", "").strip()
+        self.code = env.get("CODE_INVITATION", "").strip()
+        self.ft_id = env.get("FRANCE_TRAVAIL_CLIENT_ID", "").strip()
+        self.ft_secret = env.get("FRANCE_TRAVAIL_CLIENT_SECRET", "").strip()
+        self.mistral = env.get("MISTRAL_API_KEY", "").strip()
+
+    def manquants_bloquants(self) -> list:
+        manque = []
+        if not self.telegram:
+            manque.append("TELEGRAM_BOT_TOKEN")
+        if not self.code:
+            manque.append("CODE_INVITATION")
+        return manque
+
+
+def verifier_ou_quitter(secrets: Secrets, log) -> None:
+    manque = secrets.manquants_bloquants()
+    if manque:
+        log(f"Secret manquant : {', '.join(manque)}. Saisis-le dans le panneau Secrets du projet.")
+        sys.exit(2)
+    if not (secrets.ft_id and secrets.ft_secret):
+        log("France Travail : identifiants absents, cette source sera ignorée.")
+    if not secrets.mistral:
+        log("Mistral : clé absente, tri par mots-clés uniquement.")
