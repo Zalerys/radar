@@ -21,8 +21,8 @@ from app.sources.linkedin import analyser_fiche, analyser_recherche  # noqa: E40
 from app.sources.hellowork import age_s as hw_age, analyser_fiche as hw_fiche, analyser_recherche as hw_recherche  # noqa: E402
 from app.sources.indeed import convertir as indeed_convertir  # noqa: E402
 from app.sources.wttj import convertir as wttj_convertir  # noqa: E402
-from app.texte import cle_offre, detecter_contrat, intitules, salaire_max_k  # noqa: E402
-from app.tournee import Tournee, cle_recherche, fusionner, message  # noqa: E402
+from app.texte import cle_offre, detecter_contrat, intitules, meme_annonce, salaire_max_k  # noqa: E402
+from app.tournee import Tournee, cle_recherche, fusionner, message, sans_doublons  # noqa: E402
 
 FIX = RACINE / "tests" / "fixtures"
 CFG = charger_config()
@@ -528,6 +528,26 @@ class Planning(unittest.TestCase):
         tg3 = FauxTG()
         t.envoyer(tg3, "2026-12-01")
         self.assertEqual([c for c, _, _ in tg3.envois], [5])
+
+    def test_meme_annonce(self):
+        a = cle_offre("AXOPEN", "Développeur web fullstack H/F – Lyon - CDI", "Lyon")
+        self.assertTrue(meme_annonce(a, cle_offre("Axopen", "Développeur Web Fullstack (H/F)", "Lyon 3e")))
+        self.assertFalse(meme_annonce(a, cle_offre("AXOPEN", "Développeur web fullstack", "Paris")))
+        self.assertFalse(meme_annonce(a, cle_offre("Sopra", "Développeur web fullstack", "Lyon")))
+        self.assertFalse(meme_annonce(a, cle_offre("AXOPEN", "Chef de projet web", "Lyon")))
+
+    def test_historique_sans_doublon(self):
+        db = DB(":memory:")
+        db.user_ou_nouveau(5, "Léa")
+        db.maj_user(5, invited=1, active=1, profile=PROFIL)
+        # envoyée la semaine dernière depuis LinkedIn
+        db.marquer_envoyee(5, cle_offre("AXOPEN", "Développeur web fullstack", "Lyon"))
+        cands = [offre(key=cle_offre("AXOPEN", "Développeur web fullstack H/F - CDI", "Lyon"), source="indeed"),
+                 offre(key=cle_offre("Basikon", "Développeur JS", "Lyon"), source="wttj", description=None),
+                 offre(key=cle_offre("Basikon", "Développeur JS (H/F)", "Lyon 2e"), source="hellowork",
+                        description="Stack React")]
+        restent = sans_doublons(cands, db.cles_envoyees(5))
+        self.assertEqual([o["source"] for o in restent], ["hellowork"])  # la version avec description
 
     def test_autres_sites_dans_la_tournee(self):
         db = DB(":memory:")

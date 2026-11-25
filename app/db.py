@@ -143,6 +143,10 @@ class DB:
             " AND o.key NOT IN (SELECT key FROM sent WHERE chat_id=?)",
             (search_key, depuis, chat_id))
 
+    def cles_envoyees(self, chat_id) -> list:
+        """Historique complet (jamais purgé) des annonces déjà envoyées à cet ami."""
+        return [r["key"] for r in self.q("SELECT key FROM sent WHERE chat_id=?", (chat_id,))]
+
     def purger(self, avant):
         self.x("DELETE FROM offer_search WHERE seen_at<?", (avant,))
         self.x("DELETE FROM offers WHERE fetched_at<? AND key NOT IN (SELECT key FROM offer_search)", (avant,))

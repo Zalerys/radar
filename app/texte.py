@@ -140,6 +140,36 @@ def cle_offre(entreprise: str, titre: str, lieu: str) -> str:
     return f"{ent}|{' '.join(mots(titre))}|{ville_courte(lieu)}"
 
 
+# mots du titre qui changent d'un site à l'autre pour la même annonce (contrat, « confirmé·e », etc.)
+_MOTS_VARIABLES = {"cdi", "cdd", "stage", "alternance", "interim", "freelance", "temps", "plein", "partiel",
+                   "poste", "offre", "emploi", "se", "euse", "ice", "eur", "rice", "hf", "fh"}
+
+
+def _mots_titre(cle: str) -> set:
+    ent, titre, ville = (cle.split("|") + ["", "", ""])[:3]
+    return {m for m in titre.split() if m not in _MOTS_VARIABLES and m != ville}
+
+
+def meme_annonce(cle_a: str, cle_b: str) -> bool:
+    """Deux clés d'offre (entreprise|titre|ville) qui désignent sans doute la même annonce,
+    publiée sur deux sites avec un titre un peu différent (« – Lyon – CDI » en plus, etc.)."""
+    if cle_a == cle_b:
+        return True
+    ea, _, va = (cle_a.split("|") + ["", "", ""])[:3]
+    eb, _, vb = (cle_b.split("|") + ["", "", ""])[:3]
+    if va != vb:
+        return False
+    anonyme = {"", "entreprise non precisee"}
+    if ea != eb and ea not in anonyme and eb not in anonyme:
+        return False
+    a, b = _mots_titre(cle_a), _mots_titre(cle_b)
+    if not a or not b:
+        return False
+    commun = len(a & b) / len(a | b)
+    # entreprise cachée d'un côté : on exige des titres quasi identiques
+    return commun >= (0.9 if ea != eb else 0.7)
+
+
 _DETECT = [
     ("ALT", r"\b(alternance|alternant|alternante|apprenti|apprentie|apprentissage|contrat pro(?:fessionnalisation)?|work[- ]study)\b"),
     ("STAGE", r"\b(stage|stagiaire|internship|intern)\b"),

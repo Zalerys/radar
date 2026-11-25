@@ -5,7 +5,7 @@ from datetime import date, datetime
 from .ia import NOMS, joignable, ordre
 from .journal import log
 from .score import classer
-from .texte import CONTRATS, echapper, intitules, jours_ami, norm, salaire_max_k
+from .texte import CONTRATS, echapper, intitules, jours_ami, meme_annonce, norm, salaire_max_k
 
 FENETRE_MAX_S = 80 * 3600  # le lundi on rattrape le week-end, jamais plus de ~3 jours
 FENETRE_NOUVEAU_S = 7 * 24 * 3600  # première recherche d'un profil : la dernière semaine d'offres
@@ -34,6 +34,19 @@ def fusionner(offres: list) -> list:
                 if not ex.get(champ) and o.get(champ):
                     ex[champ] = o[champ]
     return list(par_cle.values())
+
+
+def sans_doublons(cands: list, deja: list) -> list:
+    """Retire les candidates déjà envoyées sous un autre titre ou depuis un autre site (historique),
+    et ne garde qu'une version d'une annonce présente plusieurs fois (celle qui a une description)."""
+    gardees = []
+    for o in sorted(cands, key=lambda x: not x.get("description")):
+        if any(meme_annonce(o["key"], k) for k in deja):
+            continue
+        if any(meme_annonce(o["key"], g["key"]) for g in gardees):
+            continue
+        gardees.append(o)
+    return gardees
 
 
 class Tournee:
@@ -143,6 +156,10 @@ class Tournee:
                                  salary=o.get("salary") or f.get("salary"))
                         self.db.enregistrer_offre(o, ck)
                 cands = self.db.candidats(u["chat_id"], ck, depuis)
+            avant = len(cands)
+            cands = sans_doublons(cands, self.db.cles_envoyees(u["chat_id"]))
+            if len(cands) < avant:
+                log(f"  {avant - len(cands)} doublon(s) écarté(s) (déjà envoyées ou même annonce sur 2 sites)")
             classes = classer(cands, u["profile"], ordre_ia, self.cfg, self.session)
             ia = any(x["ia"] for x in classes)
             seuil = self.cfg["seuil"] if ia else self.cfg["seuil_mots"]
