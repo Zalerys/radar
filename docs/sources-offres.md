@@ -20,3 +20,30 @@ Essai « développeur web », Paris, 24 h : LITY (fullstack Martech 65-75 k€),
 ## France Travail
 
 API officielle gratuite (francetravail.io, « Offres d'emploi v2 »), identifiants client à créer par Gustave. Pas encore testée.
+
+## Indeed (branché le 25/11/2026)
+
+Non officiel : API GraphQL de l'appli mobile, `POST https://apis.indeed.com/graphql`, en-têtes `indeed-api-key` (clé publique de l'appli, dans `config.json`), `indeed-co: FR`, `indeed-locale: fr-FR`, User-Agent iPhone.
+`jobSearch(what, location{where, radius, radiusUnit:KILOMETERS}, sort:DATE, filters{date{field:"dateOnIndeed", start:"Nd"}})` renvoie la description complète, l'entreprise, le lieu et parfois le salaire. Une requête par intitulé. Essai « développeur web », Lyon, 3 jours : 50 offres.
+Si la clé change (HTTP 401/403), la source se coupe pour la nuit : récupérer la nouvelle clé dans l'appli ou dans JobSpy (github.com/speedyapply/JobSpy, `jobspy/indeed/constant.py`).
+
+## Welcome to the Jungle (branché le 25/11/2026)
+
+Non officiel : index Algolia public du site (`wttj_jobs_production_fr`, App ID et clé de recherche visibles dans la page, recopiés dans `config.json`). Recherche autour du centre de la commune (geo.api.gouv.fr), filtre `published_at_timestamp`. Champs : `name`, `organization`, `offices`, `contract_type`, `salary_minimum/maximum`, `summary`, `key_missions`, `profile`, `remote`.
+Essai « développeur web », Lyon 20 km, 3 jours : une poignée d'offres (site surtout startups/tech).
+
+## HelloWork (branché le 25/11/2026)
+
+Page publique `https://www.hellowork.com/fr-fr/emploi/recherche.html?k=…&l=…&ray=…&st=date` : 24 cartes (`data-cy="serpCard"`), âge « il y a N heures ». Fiche `…/emplois/ID.html` avec un JSON-LD `JobPosting` (description complète), lue seulement pour les meilleures pistes. 4 s entre deux pages.
+
+## APEC (non branchée)
+
+`POST https://www.apec.fr/cms/webservices/rechercheOffre` : bloquée par l'anti-robot DataDome (403), même avec les en-têtes du site. Seuls des services payants (Apify) contournent ça.
+
+## Serveurs MCP trouvés (25/11/2026)
+
+Pas utilisés directement : le bot tourne seul la nuit, sans assistant IA pour appeler un MCP. On a repris leurs méthodes dans le code.
+- France Travail : github.com/JoJoLaBagarre/france-travail-mcp et github.com/mohamed-amine-ben-mallessa/francetravail-mcp (API officielle, mêmes identifiants que nous).
+- JobSpy : github.com/speedyapply/JobSpy (`uvx mcp-jobspy`), non officiel, LinkedIn + Indeed + Glassdoor + HelloWork… ; variantes andrijdavid/jobspy-mcp, borgius/jobspy-mcp-server.
+- Welcome to the Jungle : github.com/clement-igonet/wttj-mcp (non officiel).
+- Apify (payant à l'usage) : acteurs MCP pour WTTJ, HelloWork, APEC, « france-jobs-scraper ».

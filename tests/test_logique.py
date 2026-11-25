@@ -18,6 +18,9 @@ from app.score import (classer, ecart_anglais, ecart_langues, ecart_niveau, elim
 from app.texte import lire_langues  # noqa: E402
 from app.sources.francetravail import convertir  # noqa: E402
 from app.sources.linkedin import analyser_fiche, analyser_recherche  # noqa: E402
+from app.sources.hellowork import age_s as hw_age, analyser_fiche as hw_fiche, analyser_recherche as hw_recherche  # noqa: E402
+from app.sources.indeed import convertir as indeed_convertir  # noqa: E402
+from app.sources.wttj import convertir as wttj_convertir  # noqa: E402
 from app.texte import cle_offre, detecter_contrat, intitules, salaire_max_k  # noqa: E402
 from app.tournee import Tournee, cle_recherche, fusionner, message  # noqa: E402
 
@@ -360,6 +363,39 @@ class FauteSource:
         return {"description": "React et Node au quotidien", "contract": "CDI"}
 
 
+class AutresSites(unittest.TestCase):
+    """Lecture des réponses réelles (raccourcies) d'Indeed, Welcome to the Jungle et HelloWork."""
+
+    def test_indeed(self):
+        o = indeed_convertir(json.loads((FIX / "indeed_offre.json").read_text(encoding="utf-8")))
+        self.assertEqual(o["source"], "indeed")
+        self.assertEqual(o["company"], "AXOPEN")
+        self.assertEqual(o["contract"], "CDI")  # « CDI » dans le titre
+        self.assertTrue(o["url"].startswith("https://fr.indeed.com/viewjob?jk="))
+        self.assertGreater(len(o["description"]), 500)
+        self.assertEqual(o["key"], cle_offre("AXOPEN", "Développeur web fullstack H/F – Lyon - CDI", "Lyon"))
+
+    def test_wttj(self):
+        o = wttj_convertir(json.loads((FIX / "wttj_offre.json").read_text(encoding="utf-8")))
+        self.assertEqual((o["company"], o["location"], o["contract"]), ("Framatome", "Lyon", "STAGE"))
+        self.assertIn("/fr/companies/framatome-1/jobs/", o["url"])
+        self.assertIn("Missions :", o["description"])
+        self.assertEqual(o["salary"], "9000 - 17400 € par an")
+
+    def test_hellowork(self):
+        offres = hw_recherche((FIX / "hellowork_recherche.html").read_text(encoding="utf-8"))
+        self.assertEqual(len(offres), 3)
+        self.assertTrue(all(o["url"].startswith("https://www.hellowork.com/fr-fr/emplois/") for o in offres))
+        self.assertTrue(all(o["title"] and o["location"] for o in offres))
+        self.assertIsNotNone(offres[0]["_age"])
+        f = hw_fiche((FIX / "hellowork_fiche.html").read_text(encoding="utf-8"))
+        self.assertIsNotNone(f)
+        self.assertGreater(len(f["description"]), 500)
+        self.assertEqual(hw_age("il y a 14 heures"), 14 * 3600)
+        self.assertEqual(hw_age("il y a 2 jours"), 2 * 86400)
+        self.assertIsNone(hw_age("bientôt"))
+
+
 class Planning(unittest.TestCase):
     def test_horaires(self):
         db = DB(":memory:")
@@ -492,6 +528,28 @@ class Planning(unittest.TestCase):
         tg3 = FauxTG()
         t.envoyer(tg3, "2026-12-01")
         self.assertEqual([c for c, _, _ in tg3.envois], [5])
+
+    def test_autres_sites_dans_la_tournee(self):
+        db = DB(":memory:")
+        db.user_ou_nouveau(5, "Léa")
+        db.maj_user(5, invited=1, active=1, profile=PROFIL)
+
+        class Site(FauteSource):
+            nom, code = "HelloWork", "hellowork"
+        hw = Site([offre(title="Développeur web React", source="hellowork", source_id="H1", key="h1",
+                         description=None, url="https://www.hellowork.com/fr-fr/emplois/1.html")])
+
+        class Panne:
+            nom = "Indeed"
+
+            def chercher(self, p, f):
+                raise RuntimeError("site en panne")
+        t = Tournee(db, CFG, Secrets({}), autres=[Panne(), hw])
+        t.collecter("2026-11-30")  # la panne d'un site n'empêche pas les autres
+        self.assertEqual(db.offre("h1")["description"], "React et Node au quotidien")  # fiche lue
+        tg = FauxTG()
+        t.envoyer(tg, "2026-11-30")
+        self.assertIn("(HelloWork)", tg.envois[0][1])
 
     def test_message_echappe(self):
         u = {"first_name": "<Léa>"}

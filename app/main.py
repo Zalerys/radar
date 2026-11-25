@@ -11,9 +11,21 @@ from .db import ouvrir
 from .geo import chercher_communes
 from .journal import log
 from .sources.francetravail import FranceTravail
+from .sources.hellowork import HelloWork
+from .sources.indeed import Indeed
 from .sources.linkedin import LinkedIn
+from .sources.wttj import WTTJ
 from .telegram import Telegram, TelegramErreur
 from .tournee import Tournee
+
+
+def autres_sources(cfg) -> list:
+    """Sites en plus de France Travail et LinkedIn, recréés chaque nuit (compteurs de refus remis à zéro)."""
+    out = []
+    for cle, classe in (("indeed", Indeed), ("wttj", WTTJ), ("hellowork", HelloWork)):
+        if (cfg.get(cle) or {}).get("actif"):
+            out.append(classe(cfg[cle]))
+    return out
 
 
 def _heure(texte):
@@ -50,6 +62,7 @@ def planificateur(tournee, tg, cfg, db, arret):
             taches = a_faire(maintenant, cfg, db)
             if "collecte" in taches:
                 tournee.li = LinkedIn(cfg["linkedin"]) if cfg["linkedin"]["actif"] else None
+                tournee.autres = autres_sources(cfg)
                 tournee.collecter(jour, seulement_nouveaux=maintenant.weekday() not in cfg["jours_envoi"])
             if "envoi" in taches and db.get("collecte:jour") == jour:
                 tournee.envoyer(tg, jour)

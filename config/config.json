@@ -21,6 +21,23 @@
     "actif": true,
     "max_resultats": 150
   },
+  "indeed": {
+    "actif": true,
+    "max_resultats": 50,
+    "cle": "161092c2017b5bbab13edb12461a62d5a833871e7cad6d9d475304573de67ac8"
+  },
+  "wttj": {
+    "actif": true,
+    "max_resultats": 50,
+    "app_id": "CSEKHVMS53",
+    "cle": "4bd8f6215d0cc52b26430765769e65a0",
+    "index": "wttj_jobs_production_fr"
+  },
+  "hellowork": {
+    "actif": true,
+    "delai_s": 4,
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+  },
   "ia": {
     "local": { "url": "http://100.x.y.z:11434", "modele": "mistral-small:24b", "attente_max_min": 20, "delai_s": 300 },
     "mistral_jusqu_au": "2026-12-20",

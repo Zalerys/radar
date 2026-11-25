@@ -17,6 +17,11 @@ def cle_recherche(p: dict) -> str:
                      ",".join(sorted(p.get("contrats") or []))])
 
 
+# code de source -> nom affiché sous chaque offre
+NOMS_SOURCES = {"linkedin": "LinkedIn", "francetravail": "France Travail", "indeed": "Indeed",
+                "wttj": "Welcome to the Jungle", "hellowork": "HelloWork"}
+
+
 def fusionner(offres: list) -> list:
     """Dédoublonne sur la clé (entreprise + titre + ville) ; garde la version la plus riche."""
     par_cle = {}
@@ -32,13 +37,24 @@ def fusionner(offres: list) -> list:
 
 
 class Tournee:
-    def __init__(self, db, cfg, secrets, linkedin=None, francetravail=None, session=None):
+    def __init__(self, db, cfg, secrets, linkedin=None, francetravail=None, session=None, autres=None):
         self.db = db
         self.cfg = cfg
         self.secrets = secrets
         self.li = linkedin
         self.ft = francetravail
         self.session = session
+        # autres sites (Indeed, Welcome to the Jungle, HelloWork…) : objets avec .nom, .chercher(), et
+        # .fiche() s'ils ne donnent pas la description dans la recherche
+        self.autres = list(autres or [])
+
+    def lecteurs_fiche(self) -> dict:
+        """source -> objet capable de lire la fiche complète d'une offre."""
+        out = {"linkedin": self.li} if self.li else {}
+        for s in self.autres:
+            if hasattr(s, "fiche"):
+                out[getattr(s, "code", s.nom.lower())] = s
+        return out
 
     def fenetre_s(self, maintenant, ck):
         """Depuis la dernière collecte de cette recherche ; 7 jours pour une recherche nouvelle (nouvel ami
@@ -80,12 +96,20 @@ class Tournee:
                     r = self.li.chercher(q, fenetre)
                     log(f"  LinkedIn « {nom} » : {len(r)} offre(s)")
                     lot += r
+                for s in self.autres:
+                    try:
+                        r = s.chercher(q, fenetre)
+                        log(f"  {s.nom} « {nom} » : {len(r)} offre(s)")
+                        lot += r
+                    except Exception as e:  # un site en panne ne doit pas bloquer les autres
+                        log(f"  {s.nom} en échec :", type(e).__name__, str(e)[:150])
             for o in fusionner(lot):
                 self.db.enregistrer_offre(o, ck)
             self.db.set(f"collecte:fin:{ck}", debut)
 
-        # tri par ami ; les fiches LinkedIn ne sont lues que pour les meilleures pistes
-        budget_fiches = self.cfg["linkedin"]["fiches_max"] if self.li else 0
+        # tri par ami ; les fiches (LinkedIn, HelloWork) ne sont lues que pour les meilleures pistes
+        lecteurs = self.lecteurs_fiche()
+        budget_fiches = self.cfg["linkedin"]["fiches_max"] if lecteurs else 0
         ordre_ia = ordre(self.secrets, self.cfg["ia"])
         if ordre_ia and ordre_ia[0][0] == "local":
             attente = int(self.cfg["ia"]["local"].get("attente_max_min", 20)) * 60
@@ -107,15 +131,16 @@ class Tournee:
                 self.db.poser_picks(u["chat_id"], jour, [])
                 log(f"  {u['first_name'] or u['chat_id']} : aucune nouvelle offre")
                 continue
-            sans_desc = [o for o in cands if o["source"] == "linkedin" and not o["description"]]
+            sans_desc = [o for o in cands if o["source"] in lecteurs and not o["description"]]
             if sans_desc and budget_fiches > 0:
                 pre = classer(sans_desc, u["profile"], [], self.cfg)
                 for x in pre[: min(budget_fiches, 5)]:
                     o = self.db.offre(x["key"])
-                    f = self.li.fiche(o["source_id"])
+                    f = lecteurs[o["source"]].fiche(o["source_id"])
                     budget_fiches -= 1
                     if f and f["description"]:
-                        o.update(description=f["description"], contract=f["contract"] or o["contract"])
+                        o.update(description=f["description"], contract=f["contract"] or o["contract"],
+                                 salary=o.get("salary") or f.get("salary"))
                         self.db.enregistrer_offre(o, ck)
                 cands = self.db.candidats(u["chat_id"], ck, depuis)
             classes = classer(cands, u["profile"], ordre_ia, self.cfg, self.session)
@@ -130,8 +155,8 @@ class Tournee:
         self.db.set(f"tries:{jour}", ",".join(str(u["chat_id"]) for u in amis))
         self.db.set("collecte:jour", jour)
         self.db.set("collecte:fin", time.time())
-        if self.li:
-            log(f"Collecte terminée en {int(time.time() - debut)} s ({self.li.requetes} requête(s) LinkedIn)")
+        log(f"Collecte terminée en {int(time.time() - debut)} s"
+            + (f" ({self.li.requetes} requête(s) LinkedIn)" if self.li else ""))
 
     def envoyer(self, tg, jour: str):
         from .telegram import TelegramErreur
@@ -175,7 +200,7 @@ def message(u: dict, picks: list) -> str:
             infos.append(CONTRATS[o["contract"]])
         if o.get("salary") and salaire_max_k(o["salary"]):
             infos.append(echapper(o["salary"])[:40])
-        source = "LinkedIn" if o["source"] == "linkedin" else "France Travail"
+        source = NOMS_SOURCES.get(o["source"], o["source"])
         blocs.append(
             f"<b>{i}. {echapper(o['title'])}</b>\n"
             f"🏢 {echapper(o['company'] or '')}\n"

@@ -1,0 +1,274 @@
+{
+ "contract_type": "internship",
+ "experience_level_minimum": 2.0,
+ "has_contract_duration": false,
+ "contract_duration_maximum": null,
+ "summary": "Rejoignez FRAMATOME, un leader mondial de l'énergie nucléaire. En tant que stagiaire ingénieur en développement d'une interface web pour l'ingénierie des systèmes, vous participerez à l'amélioration continue de nos procédures de cycle de vie du développement. Vous analyserez et modéliserez le processus d'ingénierie, créerez une interface web et démontrerez l'application des techniques d'ingénierie des systèmes. Ce stage est une excellente opportunité pour les étudiants en école d'ingénieurs ou en formation universitaire avec une spécialisation en électronique.",
+ "offices": [
+  {
+   "state": "Auvergne-Rhone-Alpes",
+   "city": "Lyon",
+   "country": "France",
+   "country_code": "FR",
+   "district": "Rhône",
+   "local_district": "Rhône",
+   "local_city": "Lyon",
+   "local_state": "Auvergne-Rhône-Alpes"
+  }
+ ],
+ "has_benefits": true,
+ "key_missions": [
+  "Analyser et modéliser le processus d’ingénierie, y compris le cycle de vie du développement.",
+  "Créer une interface web pour inclure les informations essentielles relatives à la théorie de l’ingénierie des systèmes.",
+  "Démontrer de manière interactive la mise en pratique des techniques d'ingénierie des systèmes à partir d'un exemple concret."
+ ],
+ "benefits": [
+  "Entre 1-2 jours de télétravail",
+  "Restaurant d’entreprise / Cuisine pour les employés",
+  "Formation sur les biais inconscients",
+  "Équipe dédiée à la Diversité & inclusivité",
+  "RTT / Jour de repos",
+  "Plan d’épargne entreprise (PEE)",
+  "Prime de cooptation",
+  "Plan d’achat d’actions / BSPCE / Stock options",
+  "Subvention télétravail",
+  "Team building",
+  "Afterworks, Déjeuners d'équipe, etc.",
+  "Bénévolat",
+  "Plan de développement professionnel",
+  "Financement des certifications",
+  "Mentorat",
+  "Prime de naissance",
+  "Aide à la garde d’enfant, Crèche...",
+  "Congé de solidarité familiale",
+  "Congés pour enfant malade",
+  "Dispositif de soutien à la parentalité",
+  "Solution de prévention santé mentale",
+  "Salle de sport dans les locaux",
+  "Allocation sportive",
+  "Maintien du salaire à 100% dès le premier jour d’arrêt maladie",
+  "Retraite complémentaire",
+  "Plan de retraite anticipée",
+  "Plan d’épargne pour la retraite collectif (PERCO)",
+  "Parking à vélo",
+  "Remboursement au delà des 50%",
+  "Parking"
+ ],
+ "organization": {
+  "name": "Framatome",
+  "description": null,
+  "reference": "o252mmM",
+  "labels": [
+   "happy-trainees",
+   "qualiopi"
+  ],
+  "summary": "Équipements et services pour centrales nucléaires et autres secteurs.",
+  "profile_type": "standard",
+  "logo": {
+   "url": "https://cdn-images.welcometothejungle.com/mwS2SUpCwDubdFZ6shItFlP59FX43DgxJj2-O3aLM3E/rs:auto:400/q:85/czM6Ly93dHRqLXByb2R1Y3Rpb24vdXBsb2Fkcy9vcmdhbml6YXRpb24vbG9nby83MDYwLzE2NDIwOS8xZmYyN2JkMy04MGVjLTQ3NWQtYjZkNi1iYTdkZjY0YWIwNzIucG5n",
+   "thumb": {
+    "url": "https://cdn-images.welcometothejungle.com/O1Nr9L-XrkvPEw8F3K_TNdYFR6B6vcAFetIInCAFDco/rs:auto:70/q:85/czM6Ly93dHRqLXByb2R1Y3Rpb24vdXBsb2Fkcy9vcmdhbml6YXRpb24vbG9nby83MDYwLzE2NDIwOS8xZmYyN2JkMy04MGVjLTQ3NWQtYjZkNi1iYTdkZjY0YWIwNzIucG5n"
+   }
+  },
+  "slug": "framatome-1",
+  "nb_employees": 22000,
+  "creation_year": 1958,
+  "cover_image": {
+   "small": {
+    "url": "https://cdn-images.welcometothejungle.com/FRwfqTaQFQT8ohEvghPuUG4EOlpVdzfxTYHANPX-tbg/rs:auto:640/q:85/czM6Ly93dHRqLXByb2R1Y3Rpb24vdXBsb2Fkcy93ZWJzaXRlX29yZ2FuaXphdGlvbi9jb3Zlcl9pbWFnZS93dHRqX2ZyL2ZyLTM2OWRiMWQ5LTlkMDItNGNmYy1iNzY4LWU0OTMyMWZlNDRmMS5qcGc"
+   },
+   "url": "https://cdn-images.welcometothejungle.com/1Zq--_7y_qB6o6Uz2onHJIb_phETXhxmahmLkUEe0Yk/rs:auto:2000:450/g:fp:0:0.55/q:85/czM6Ly93dHRqLXByb2R1Y3Rpb24vdXBsb2Fkcy93ZWJzaXRlX29yZ2FuaXphdGlvbi9jb3Zlcl9pbWFnZS93dHRqX2ZyL2ZyLTM2OWRiMWQ5LTlkMDItNGNmYy1iNzY4LWU0OTMyMWZlNDRmMS5qcGc",
+   "medium": {
+    "url": "https://cdn-images.welcometothejungle.com/sWZVImsMcMR1zSiotzC6VlvSIkyGcMnNVnACX2XZPn8/rs:auto:900/q:85/czM6Ly93dHRqLXByb2R1Y3Rpb24vdXBsb2Fkcy93ZWJzaXRlX29yZ2FuaXphdGlvbi9jb3Zlcl9pbWFnZS93dHRqX2ZyL2ZyLTM2OWRiMWQ5LTlkMDItNGNmYy1iNzY4LWU0OTMyMWZlNDRmMS5qcGc"
+   },
+   "large": {
+    "url": "https://cdn-images.welcometothejungle.com/SmYaZYV359tZ3DcnBqKIfUjZyA6BBs2LxORv4biK9b4/rs:auto:1500/q:85/czM6Ly93dHRqLXByb2R1Y3Rpb24vdXBsb2Fkcy93ZWJzaXRlX29yZ2FuaXphdGlvbi9jb3Zlcl9pbWFnZS93dHRqX2ZyL2ZyLTM2OWRiMWQ5LTlkMDItNGNmYy1iNzY4LWU0OTMyMWZlNDRmMS5qcGc"
+   },
+   "social": {
+    "url": "https://cdn-images.welcometothejungle.com/nlA9z3L9RDW4zYEenLq87HrnfIjTGLr1GVcc2XGrJCc/rs:auto:1200:627/q:85/czM6Ly93dHRqLXByb2R1Y3Rpb24vdXBsb2Fkcy93ZWJzaXRlX29yZ2FuaXphdGlvbi9jb3Zlcl9pbWFnZS93dHRqX2ZyL2ZyLTM2OWRiMWQ5LTlkMDItNGNmYy1iNzY4LWU0OTMyMWZlNDRmMS5qcGc"
+   }
+  },
+  "equality_index": 94,
+  "commitments": [
+   "commitment-for-employees"
+  ],
+  "profile_ranking": 100
+ },
+ "rank_group_2": 6925,
+ "published_at_timestamp": 1795302243,
+ "language": "fr",
+ "salary_yearly_minimum": 9000,
+ "rank_group_1": 6926,
+ "published_at": "2026-11-21T23:04:03Z",
+ "education_level": "bac_5",
+ "organization_score": 75,
+ "is_boosted": false,
+ "remote": "no",
+ "new_profession": {
+  "sub_category_reference": "software-web-development-iMzA4",
+  "sub_category_name": "Développement de logiciels et de sites Web",
+  "category_reference": "tech-engineering-3NjUy",
+  "category_name": "Technologie et ingénierie",
+  "pivot_name": "Développeur web",
+  "pivot_reference": "web-developer-3ODQ2"
+ },
+ "has_education_level": true,
+ "slug": "stage-ingenieur-en-developpement-d-une-interface-web-pour-l-ingenierie-des-systemes-f-h_lyon",
+ "salary_period": "yearly",
+ "has_remote": true,
+ "source_stage": "production",
+ "profile": "<p>Vous préparez un diplôme de niveau Bac+5 en école d’ingénieurs ou un équivalent universitaire, avec une spécialisation en électronique ou une formation généraliste.</p><p>Vous disposez des compétences suivantes :</p><ul><li>Connaissances en programmation informatique ;</li></ul><ul><li>Connaissances de base du cycle de vie du développement en ingénierie ;</li></ul><ul><li>Bon niveau d’anglais, notamment à l’écrit et à la lecture ;</li></ul><ul><li>Esprit créatif et autonomie ;</li></ul><ul><li>Capacité à développer des modèles de procédures.</li></ul>",
+ "name": "Stage – Ingénieur en développement d'une interface web pour l'ingénierie des systèmes F/H",
+ "wk_reference": "FRAMA_QW0A5D1",
+ "contract_duration_minimum": null,
+ "rank_group_3": 6925,
+ "salary_currency": "EUR",
+ "_geoloc": [
+  {
+   "lat": 45.72259,
+   "lng": 4.84375
+  }
+ ],
+ "salary_maximum": 17400.0,
+ "has_experience_level_minimum": true,
+ "published_at_date": "2026-11-21",
+ "sectors": [
+  {
+   "name": "Métallurgie",
+   "reference": "metallurgy",
+   "parent_name": "Industrie",
+   "parent_reference": "industry-1"
+  },
+  {
+   "name": "Bureau d'études et d'ingénierie",
+   "reference": "design-engineering-office",
+   "parent_name": "Ingénierie",
+   "parent_reference": "engineering-1"
+  },
+  {
+   "name": "Energie",
+   "reference": "energy",
+   "parent_name": "Industrie",
+   "parent_reference": "industry-1"
+  }
+ ],
+ "profile_ranking": 100,
+ "has_salary_yearly_minimum": true,
+ "salary_minimum": 9000.0,
+ "reference": "3808cc11-b9be-4f4b-bd41-61efb5810c86",
+ "objectID": "3808cc11-b9be-4f4b-bd41-61efb5810c86",
+ "_highlightResult": {
+  "summary": {
+   "value": "Rejoignez FRAMATOME, un leader mondial de l'énergie nucléaire. En tant que stagiaire ingénieur en développement d'une interface <em>web</em> pour l'ingénierie des systèmes, vous participerez à l'amélioration continue de nos procédures de cycle de vie du développement. Vous analyserez et modéliserez le processus d'ingénierie, créerez une interface <em>web</em> et démontrerez l'application des techniques d'ingénierie des systèmes. Ce stage est une excellente opportunité pour les étudiants en école d'ingénieurs ou en formation universitaire avec une spécialisation en électronique.",
+   "matchLevel": "partial",
+   "fullyHighlighted": false,
+   "matchedWords": [
+    "web"
+   ]
+  },
+  "offices": [
+   {
+    "state": {
+     "value": "Auvergne-Rhone-Alpes",
+     "matchLevel": "none",
+     "matchedWords": []
+    },
+    "city": {
+     "value": "Lyon",
+     "matchLevel": "none",
+     "matchedWords": []
+    },
+    "country": {
+     "value": "France",
+     "matchLevel": "none",
+     "matchedWords": []
+    },
+    "country_code": {
+     "value": "FR",
+     "matchLevel": "none",
+     "matchedWords": []
+    },
+    "district": {
+     "value": "Rhône",
+     "matchLevel": "none",
+     "matchedWords": []
+    },
+    "local_district": {
+     "value": "Rhône",
+     "matchLevel": "none",
+     "matchedWords": []
+    },
+    "local_city": {
+     "value": "Lyon",
+     "matchLevel": "none",
+     "matchedWords": []
+    },
+    "local_state": {
+     "value": "Auvergne-Rhône-Alpes",
+     "matchLevel": "none",
+     "matchedWords": []
+    }
+   }
+  ],
+  "organization": {
+   "name": {
+    "value": "Framatome",
+    "matchLevel": "none",
+    "matchedWords": []
+   }
+  },
+  "new_profession": {
+   "sub_category_reference": {
+    "value": "software-<em>web</em>-development-iMzA4",
+    "matchLevel": "partial",
+    "fullyHighlighted": false,
+    "matchedWords": [
+     "web"
+    ]
+   },
+   "sub_category_name": {
+    "value": "Développement de logiciels et de sites <em>Web</em>",
+    "matchLevel": "partial",
+    "fullyHighlighted": false,
+    "matchedWords": [
+     "web"
+    ]
+   },
+   "category_name": {
+    "value": "Technologie et ingénierie",
+    "matchLevel": "none",
+    "matchedWords": []
+   },
+   "pivot_name": {
+    "value": "<em>Développeur</em> <em>web</em>",
+    "matchLevel": "full",
+    "fullyHighlighted": true,
+    "matchedWords": [
+     "developpeur",
+     "web"
+    ]
+   },
+   "pivot_reference": {
+    "value": "<em>web</em>-developer-3ODQ2",
+    "matchLevel": "partial",
+    "fullyHighlighted": false,
+    "matchedWords": [
+     "web"
+    ]
+   }
+  },
+  "profile": {
+   "value": "<p>Vous préparez un diplôme de niveau Bac+5 en école d’ingénieurs ou un équivalent universitaire, avec une spécialisation en électronique ou une formation généraliste.</p><p>Vous disposez des compétences suivantes :</p><ul><li>Connaissances en programmation informatique ;</li></ul><ul><li>Connaissances de base du cycle de vie du développement en ingénierie ;</li></ul><ul><li>Bon niveau d’anglais, notamment à l’écrit et à la lecture ;</li></ul><ul><li>Esprit créatif et autonomie ;</li></ul><ul><li>Capacité à développer des modèles de procédures.</li></ul>",
+   "matchLevel": "none",
+   "matchedWords": []
+  },
+  "name": {
+   "value": "Stage – Ingénieur en développement d'une interface <em>web</em> pour l'ingénierie des systèmes F/H",
+   "matchLevel": "partial",
+   "fullyHighlighted": false,
+   "matchedWords": [
+    "web"
+   ]
+  }
+ }
+}

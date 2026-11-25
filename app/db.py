@@ -121,8 +121,9 @@ class DB:
                     (o["key"], o["source"], o["source_id"], o.get("title"), o.get("company"), o.get("location"),
                      o.get("contract"), o.get("salary"), o.get("url"), o.get("description"), o.get("published"), now))
             elif o.get("description") and not ex["description"]:
-                self._cx.execute("UPDATE offers SET description=?, contract=COALESCE(?, contract) WHERE key=?",
-                                 (o["description"], o.get("contract"), o["key"]))
+                self._cx.execute("UPDATE offers SET description=?, contract=COALESCE(?, contract),"
+                                 " salary=COALESCE(salary, ?) WHERE key=?",
+                                 (o["description"], o.get("contract"), o.get("salary"), o["key"]))
             self._cx.execute("INSERT OR REPLACE INTO offer_search(key, search_key, seen_at) VALUES (?,?,?)",
                              (o["key"], search_key, now))
             self._cx.commit()
