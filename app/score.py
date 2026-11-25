@@ -13,7 +13,15 @@ from .texte import CONTRATS, detecter_contrat, mots, norm, salaire_max_k
 
 
 def contrat_offre(o: dict) -> str:
-    return o.get("contract") or detecter_contrat(o.get("title")) or detecter_contrat((o.get("description") or "")[:2000])
+    """Contrat connu, sinon lu dans le titre ; dans la description on ne croit que CDI/CDD explicites
+    (une annonce de CDI parle souvent d'alternants ou de stagiaires dans l'équipe)."""
+    if o.get("contract"):
+        return o["contract"]
+    code = detecter_contrat(o.get("title"))
+    if code:
+        return code
+    d = detecter_contrat((o.get("description") or "")[:2000])
+    return d if d in ("CDI", "CDD") else ""
 
 
 def eliminee(o: dict, p: dict):
@@ -61,7 +69,8 @@ def score_mots(o: dict, p: dict, cv: str = ""):
         if part >= 0.99:
             raisons.append(f"intitulé proche de « {p['metier']} »")
         elif part > 0:
-            raisons.append(f"intitulé partiellement proche (« {' '.join(dans_titre)} »)")
+            originaux = [w for w in re.split(r"[\s/,-]+", p["metier"]) if norm(w) in dans_titre]
+            raisons.append(f"intitulé partiellement proche (« {' '.join(originaux or dans_titre)} »)")
         elif all(_present(m, corps) for m in m_metier):
             s += 15
             raisons.append("métier cité dans l'annonce")
@@ -71,7 +80,7 @@ def score_mots(o: dict, p: dict, cv: str = ""):
         trouves = [x for x in mc if _present(x, corps)]
         part = 30 * min(1.0, len(trouves) / max(1, min(len(mc), 4)))
         if not o.get("description"):
-            part = max(part, 12)  # description pas lue : on ne pénalise pas
+            part = max(part, 6)  # description pas lue : petit bénéfice du doute
         s += part
         if trouves:
             raisons.append("mots-clés : " + ", ".join(trouves[:4]))
@@ -98,6 +107,9 @@ def score_mots(o: dict, p: dict, cv: str = ""):
         communs = {m for m in mots(o.get("title", "")) if len(m) > 3 and _present(m, cv_n)}
         if communs:
             s += min(8, 3 * len(communs))
+
+    if m_metier and not any(_present(m, corps) for m in m_metier):
+        s = min(s, 25)  # le métier n'apparaît nulle part : hors sujet
 
     pourquoi = " ; ".join(raisons) if raisons else "correspond à ta recherche"
     return int(min(100, round(s))), pourquoi[:1].upper() + pourquoi[1:]
