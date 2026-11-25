@@ -166,7 +166,7 @@ class Bot:
                                    {"text": "Non", "callback_data": "del:non"}]])
         if cmd == "aide":
             return self._envoyer(cid, "Le matin vers 8 h, au rythme choisi dans /profil, je t'envoie de 3 à 5 nouvelles offres "
-                                      "(LinkedIn, Indeed, Welcome to the Jungle, HelloWork, France Travail) triées selon ton profil, avec la raison du choix. "
+                                      "(LinkedIn, Indeed, Welcome to the Jungle, HelloWork) triées selon ton profil, avec la raison du choix. "
                                       "Si rien ne colle, juste un petit « Rien pour toi ce matin ».\n\n"
                                       "/profil voir ou modifier ton profil\n/stop arrêter\n/reprendre relancer\n"
                                       "/supprimer tout effacer")
