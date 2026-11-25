@@ -1,3 +1,35 @@
 # Offres du matin
 
-Bot Telegram (API Bot officielle, bot dédié, PAS celui de R2-D2) qui envoie chaque matin vers 8 h à des amis de Gustave les offres d'emploi qui collent à leur profil. Inscription : l'ami envoie /start, le bot lui fait remplir son profil (métier, ville/rayon, contrat, salaire, mots-clés, CV optionnel), /profil pour modifier, /stop pour arrêter. Chaque nuit : collecte des nouvelles offres sur France Travail (API officielle gratuite, francetravail.io) et LinkedIn sans compte (pages publiques jobs-guest testées le 25/11 : recherche seeMoreJobPostings 10 offres/page, f_TPR=r86400 ; description via /jobs/view/ID ; erreur 429 après ~4 requêtes rapprochées, donc requêtes espacées de plusieurs secondes et peu de pages), dédoublonnage, tri par adéquation au profil (3 à 5 meilleures, une ligne « pourquoi »), sans renvoyer une offre déjà envoyée. Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de test dans docs/.
+Bot Telegram dédié qui envoie aux amis de Gustave, du lundi au vendredi vers 8 h, les 3 à 5 nouvelles
+offres d'emploi qui collent le mieux à leur profil, chacune avec une ligne « pourquoi ».
+Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de test des sources : docs/.
+
+- Inscription réservée : `/start` puis le code d'invitation (ou lien `https://t.me/NOM_DU_BOT?start=CODE`).
+- Profil guidé : métier, ville + rayon, contrats, salaire minimum, mots-clés, mots à éviter, CV PDF (texte seul gardé).
+- `/profil` modifier, `/stop` pause, `/reprendre`, `/supprimer` tout effacer, `/aide`.
+- 5 h 30 : collecte France Travail (API Offres d'emploi v2) + LinkedIn sans compte (requêtes espacées de 15 s),
+  dédoublonnage, filtre dur (contrat, mots à éviter, salaire), note 0-100 par Mistral (repli mots-clés sans clé).
+- 8 h : envoi des offres retenues ; une offre déjà envoyée ne revient jamais ; rien si rien ne colle.
+
+## Secrets (panneau Secrets du dashboard)
+
+| Nom | Obligatoire | Où l'obtenir |
+|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | oui | @BotFather → /newbot |
+| `CODE_INVITATION` | oui | au choix |
+| `FRANCE_TRAVAIL_CLIENT_ID` / `_SECRET` | non | francetravail.io, appli abonnée à « Offres d'emploi v2 » |
+| `MISTRAL_API_KEY` | non | console.mistral.ai → API Keys |
+
+## Réglages
+
+`config/config.json` : heures de collecte et d'envoi, jours, seuils, nombre d'offres, délais LinkedIn, modèle Mistral.
+
+## Développement
+
+```
+uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python -m unittest tests.test_logique
+.venv/bin/python outils/essai.py "développeur web" Lyon "React,Node"   # tournée à blanc, sans Telegram
+```
+
+Données : volume Docker `donnees` (`/data/offres.sqlite`).
