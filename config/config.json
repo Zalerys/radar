@@ -1,6 +1,6 @@
 {
   "fuseau": "Europe/Paris",
-  "heure_collecte": "05:30",
+  "heure_collecte": "07:15",
   "heure_envoi": "08:00",
   "retard_max_envoi_h": 3,
   "jours_envoi": [0, 1, 2, 3, 4],
@@ -22,6 +22,7 @@
     "max_resultats": 150
   },
   "ia": {
+    "local": { "url": "http://100.x.y.z:11434", "modele": "mistral-small:24b", "attente_max_min": 20, "delai_s": 300 },
     "mistral_jusqu_au": "2026-12-20",
     "mistral": { "modele": "mistral-small-latest" },
     "claude": { "modele": "claude-haiku-4-5" },

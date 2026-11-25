@@ -20,6 +20,8 @@ from app.tournee import Tournee, fusionner, message  # noqa: E402
 
 FIX = RACINE / "tests" / "fixtures"
 CFG = charger_config()
+URL_TOUR = CFG["ia"]["local"]["url"]
+CFG["ia"]["local"]["url"] = ""  # les tests ne parlent jamais à la tour
 PARIS = ZoneInfo("Europe/Paris")
 
 
@@ -132,6 +134,28 @@ class Score(unittest.TestCase):
         self.assertEqual([n for n, _ in ordre(deux, CFG["ia"], date(2026, 12, 21))], ["claude", "mistral"])
         self.assertEqual(ordre(Secrets({"MISTRAL_API_KEY": "m"}), CFG["ia"], date(2027, 1, 5)), [("mistral", "m")])
         self.assertEqual(ordre(Secrets({}), CFG["ia"]), [])
+        avec_tour = {**CFG["ia"], "local": {**CFG["ia"]["local"], "url": URL_TOUR}}
+        self.assertEqual([n for n, _ in ordre(deux, avec_tour, date(2026, 12, 21))], ["local", "claude", "mistral"])
+        self.assertEqual(ordre(Secrets({}), avec_tour), [("local", URL_TOUR)])
+
+    def test_tour_ollama_simulee(self):
+        class R:
+            status_code = 200
+
+            def json(self):
+                return {"message": {"content": '{"offres":[{"id":"0","note":77,"pourquoi":"Bien"}]}'}}
+
+        class S:
+            def post(self, url, **k):
+                self.url, self.corps = url, k["json"]
+                return R()
+
+        s = S()
+        cfg = {**CFG, "ia": {**CFG["ia"], "local": {**CFG["ia"]["local"], "url": URL_TOUR}}}
+        out = classer([offre(title="Développeur web", key="a")], PROFIL, "", [("local", URL_TOUR)], cfg, session=s)
+        self.assertTrue(s.url.endswith("/api/chat"))
+        self.assertEqual(s.corps["model"], "mistral-small:24b")
+        self.assertEqual((out[0]["score"], out[0]["ia"]), (77, True))
 
     def test_mistral_refuse_claude_prend_le_relais(self):
         class R:
@@ -263,9 +287,10 @@ class Planning(unittest.TestCase):
         db = DB(":memory:")
         lundi = datetime(2026, 11, 30, 5, 0, tzinfo=PARIS)
         self.assertEqual(a_faire(lundi, CFG, db), [])
-        self.assertEqual(a_faire(lundi.replace(hour=6), CFG, db), ["collecte"])
+        self.assertEqual(a_faire(lundi.replace(hour=7), CFG, db), [])  # la tour vient de s'allumer
+        self.assertEqual(a_faire(lundi.replace(hour=7, minute=20), CFG, db), ["collecte"])
         db.set("collecte:jour", "2026-11-30")
-        self.assertEqual(a_faire(lundi.replace(hour=7), CFG, db), [])
+        self.assertEqual(a_faire(lundi.replace(hour=7, minute=40), CFG, db), [])
         self.assertEqual(a_faire(lundi.replace(hour=8, minute=1), CFG, db), ["envoi"])
         db.set("envoi:jour", "2026-11-30")
         self.assertEqual(a_faire(lundi.replace(hour=9), CFG, db), [])

@@ -2,7 +2,7 @@
 import time
 from datetime import datetime
 
-from .ia import NOMS, ordre
+from .ia import NOMS, joignable, ordre
 from .journal import log
 from .score import classer
 from .texte import CONTRATS, echapper, norm, salaire_max_k
@@ -78,6 +78,11 @@ class Tournee:
         # tri par ami ; les fiches LinkedIn ne sont lues que pour les meilleures pistes
         budget_fiches = self.cfg["linkedin"]["fiches_max"] if self.li else 0
         ordre_ia = ordre(self.secrets, self.cfg["ia"])
+        if ordre_ia and ordre_ia[0][0] == "local":
+            attente = int(self.cfg["ia"]["local"].get("attente_max_min", 20)) * 60
+            if not joignable(ordre_ia[0][1], attente):
+                log("  La tour ne répond pas : on passe à la suite")
+                ordre_ia = ordre_ia[1:]
         log("  Tri par " + (" puis ".join(NOMS[n] for n, _ in ordre_ia) if ordre_ia else "mots-clés (aucune clé IA)"))
         for u in amis:
             ck = cle_recherche(u["profile"])

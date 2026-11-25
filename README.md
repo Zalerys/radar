@@ -7,8 +7,8 @@ Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de tes
 - Inscription réservée : `/start` puis le code d'invitation (ou lien `https://t.me/NOM_DU_BOT?start=CODE`).
 - Profil guidé : métier, ville + rayon, contrats, salaire minimum, mots-clés, mots à éviter, CV PDF (texte seul gardé).
 - `/profil` modifier, `/stop` pause, `/reprendre`, `/supprimer` tout effacer, `/aide`.
-- 5 h 30 : collecte France Travail (API Offres d'emploi v2) + LinkedIn sans compte (requêtes espacées de 15 s),
-  dédoublonnage, filtre dur (contrat, mots à éviter, salaire), note 0-100 par l'IA : Mistral jusqu'au 20/12/2026 puis Claude
+- 7 h 15 : collecte France Travail (API Offres d'emploi v2) + LinkedIn sans compte (requêtes espacées de 15 s),
+  dédoublonnage, filtre dur (contrat, mots à éviter, salaire), note 0-100 par l'IA : modèle local de la tour (Ollama) d'abord, puis Mistral jusqu'au 20/12/2026 puis Claude
   (date dans `config/config.json` → `ia.mistral_jusqu_au`), l'un relaie l'autre en cas d'échec, repli mots-clés sans clé.
 - 8 h : envoi des offres retenues ; une offre déjà envoyée ne revient jamais ; si rien ne colle, un court « Rien pour toi ce matin ».
 
