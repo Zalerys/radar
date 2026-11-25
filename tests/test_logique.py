@@ -20,6 +20,7 @@ from app.sources.francetravail import convertir  # noqa: E402
 from app.sources.linkedin import analyser_fiche, analyser_recherche  # noqa: E402
 from app.sources.hellowork import age_s as hw_age, analyser_fiche as hw_fiche, analyser_recherche as hw_recherche  # noqa: E402
 from app.sources.indeed import convertir as indeed_convertir  # noqa: E402
+from app.sources.francetravail_site import age_s as ft_age, analyser_detail as ft_detail, analyser_recherche as ft_recherche  # noqa: E402
 from app.sources.wttj import convertir as wttj_convertir  # noqa: E402
 from app.texte import cle_offre, detecter_contrat, intitules, meme_annonce, salaire_max_k  # noqa: E402
 from app.tournee import Tournee, cle_recherche, fusionner, message, sans_doublons  # noqa: E402
@@ -394,6 +395,35 @@ class AutresSites(unittest.TestCase):
         self.assertEqual(hw_age("il y a 14 heures"), 14 * 3600)
         self.assertEqual(hw_age("il y a 2 jours"), 2 * 86400)
         self.assertIsNone(hw_age("bientôt"))
+
+
+class FranceTravailSiteTest(unittest.TestCase):
+    """Site public candidat.francetravail.fr (l'API officielle a été retirée)."""
+
+    def test_recherche(self):
+        offres = ft_recherche((FIX / "francetravail_recherche.html").read_text(encoding="utf-8"))
+        self.assertEqual(len(offres), 3)
+        o = offres[0]
+        self.assertEqual((o["source"], o["source_id"], o["company"]), ("francetravail", "9170850", "IT Link"))
+        self.assertEqual(o["title"], "Développeur Java H/F")
+        self.assertEqual(o["location"], "69 - Lyon 1er Arrondissement")
+        self.assertEqual(o["contract"], "CDI")
+        self.assertEqual(o["_age"], 0)
+        self.assertEqual(o["url"], "https://candidat.francetravail.fr/offres/recherche/detail/9170850")
+
+    def test_detail(self):
+        f = ft_detail(json.loads((FIX / "francetravail_detail.json").read_text(encoding="utf-8")))
+        self.assertEqual(f["contract"], "CDI")
+        self.assertEqual(f["salary"], "Annuel de 42000 € à 50000 €")
+        self.assertIn("IT Link", f["description"])
+        self.assertIsNone(ft_detail({"descriptif": ""}))
+        self.assertIsNone(ft_detail({"descriptif": "x", "salaire": "selon profil"})["salary"])
+        self.assertEqual(ft_detail({"descriptif": "x", "syntheseContrat": "CDD - Contrat apprentissage"})["contract"], "ALT")
+
+    def test_age(self):
+        self.assertEqual(ft_age("Publié hier"), 86400)
+        self.assertEqual(ft_age("Publié il y a 4 jours"), 4 * 86400)
+        self.assertIsNone(ft_age("?"))
 
 
 class Planning(unittest.TestCase):

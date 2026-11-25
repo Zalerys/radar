@@ -22,6 +22,12 @@
     "pause": "API Offres d'emploi retirée du catalogue francetravail.io (nov. 2026) : repasser actif à true si l'accès revient",
     "max_resultats": 150
   },
+  "francetravail_site": {
+    "actif": true,
+    "pages": 2,
+    "delai_s": 3,
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+  },
   "indeed": {
     "actif": true,
     "max_resultats": 50,

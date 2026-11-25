@@ -17,9 +17,14 @@ Champs de la recherche : titre (`base-search-card__title`), entreprise (`base-se
 
 Essai « développeur web », Paris, 24 h : LITY (fullstack Martech 65-75 k€), BAO, Allianz Partners, Urban Linker, Wezen…
 
-## France Travail
+## France Travail (site public, branché le 25/11/2026)
 
-API officielle gratuite (francetravail.io, « Offres d'emploi v2 »), identifiants client à créer par Gustave. Pas encore testée.
+L'API officielle « Offres d'emploi v2 » a été retirée du catalogue francetravail.io en 2026 (« le temps d'une analyse des modalités de distribution », d'après data.gouv.fr) : les identifiants sont acceptés mais le scope `api_offresdemploiv2` est refusé (`Unknown/invalid scope(s)`). Les MCP France Travail existants (JoJoLaBagarre, mohamed-amine-ben-mallessa) passent par cette même API : ils sont bloqués aussi. L'ancienne source (`app/sources/francetravail.py`) reste en place, coupée (`francetravail.actif: false`) : la repasser à `true` si l'accès revient.
+
+À la place, non officiel, sans compte (`app/sources/francetravail_site.py`, bloc `francetravail_site` de la config) :
+- recherche : `GET https://candidat.francetravail.fr/offres/recherche?motsCles=…&lieux=<INSEE>&rayon=20&tri=1&emission=<jours>&offresPartenaires=true&range=0-19`, page HTML, 20 cartes `<li data-id-offre=…>` (titre, entreprise, lieu, contrat, « Publié il y a N jours »), 2 pages au plus, 3 s entre deux requêtes ;
+- fiche : `GET https://candidat.francetravail.fr/api-descriptifoffre/offre/<id>` (JSON utilisé par le site lui-même) : description complète, contrat, salaire, compétences. Lue seulement pour les meilleures pistes.
+Essai « développeur web », Lyon, 3 jours : 18 offres. HTTP 403/429 : la source se coupe pour la nuit.
 
 ## Indeed (branché le 25/11/2026)
 

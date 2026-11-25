@@ -1,0 +1,70 @@
+{
+ "numeroOffre": "Offre n° 9170850",
+ "intituleOffre": "Développeur Java H/F",
+ "codeRome": "M1855",
+ "appellationRome": "Développeur / Développeuse web",
+ "descriptif": "POSTE : Développeur Java H/F\nDESCRIPTION : \nIT Link vous propose de rejoindre une équipe Agile pluridisciplinaire au sein d'un projet concret long terme, en charge d'un périmètre fonctionnel bien défini du SI (application à fort enjeu de performance et de fiabilité). Vous travaillerez en étroite collaboration avec le Product Owner, le Scrum Master et les autres développeurs. L'accent est mis sur la qualité du code, la performance et la continuité de service des applications critiques.\n \nLes missions : Vous serez un maillon essentiel de la chaîne de valeur, de la conception à la mise en production.\n \nPlus précisément, vous serez amené(e) à :\n \n- Conception & Développement (build) : Contribuer à l'architecture, la conception et la réalisation (codage, paramétrage) de composants logiciels en Java récent / Spring Boot et d'APIs REST.\n- Évolution & Maintien en condition opérationnelle (run) : Participer activement à la maintenance corrective et évolutive des applicatifs (nouvelles fonctionnalités, refonte, optimisations de performance), analyser et résoudre les incidents de production pour garantir la haute disponibilité et la continuité de service des applications.\n- Intégration & Flux de Données : Interagir avec les systèmes centraux/legacy et gérer les problématiques d'échanges de flux complexes (temps réel / TP et traitements Batch).\n- Qualité & Documentation : Assurer la pérennité des livrables en appliquant les bonnes pratiques de développement (tests, revues de code) et en rédigeant la documentation technique associée.\n- Evoluer au sein d'un environnement agile, grand compte : Cérémonies, sprints de 2 à 3 semaines, amélioration continue\n \n\n \nLes plus de la vie chez IT Link :\n \nTitre Restaurant : vous bénéficiez de titres restaurant d'un montant quotidien de 10 euros, dont l'entreprise prend en charge 60%.\n \nTransports 100% pris en charge : nous prenons en charge à 100% vos abonnements de transport en commun, vous permettant ainsi d'alléger vos dépenses et de voyager sereinement. Un avantage économique et éco-responsable pour faciliter votre quotidien tout en soutenant la mobilité durable.\n \nSanté : un partenariat santé et bien-être avec Alan, mutuelle digitale et performante, prise en charge à 75% par IT Link pour le salarié et ses enfants. Outre une couverture très large, Alan offre à ses bénéficiaires de nombreux services dont l'accès à des professionnels de santé en-dehors des horaires habituels de consultation.\n \nAccord collectif télétravail : un accord télétravail signé avec les représentants du personnel encadre la pratique du travail à distance, en favorisant la flexibilité tout en assurant une organisation harmonieuse. L'accord prévoit le versement d'une indemnité de télétravail et la participation d'IT Link à l'achat d'équipement de bureau\n \nCongés supplémentaires : vous profitez d'un congé supplémentaire tous les 4 ans en reconnaissance de votre engagement au sein de l'entreprise, de jours pour prendre soin de vos enfants malades et de jours non travaillés (JNT) définis annuellement.\n \nCSE (Comité Social et Économique) : vous avez accès, sans condition d'ancienneté, aux actions sociales et culturelles proposées par le CSE, qui incluent des réductions pour des loisirs, des activités culturelles, des événements ou encore des bons d'achat.\n \nPlaces en crèche : nous réservons chaque année 10 berceaux en crèche pour favoriser le retour en activité de nos Linkers.\n \nAction Logement : les dispositifs proposés par Action Logement vous permettent de bénéficier d'aides pour la recherche d'un logement, le financement de travaux ou d'un dépôt de garantie, une prise en charge partielle des frais de déménagement, ou encore des prêts à taux avantageux pour l'achat d'un logement.\n \nBlablacar Daily : grâce à la solution de covoiturage \"domicile-travail\" avec Blablacar Daily, vous pouvez facilement organiser vos trajets quotidiens avec vos collègues. Cette plateforme pratique et éco-responsable vous permet de partager vos déplacements, de réduire vos coûts et votre empreinte carbone tout en optimisant votre temps.\n \nForfait Mobilité Durable : en tant que collaborateur, vous bénéficiez du Forfait Mobilité Durable, d'un montant de 550 euros par an. Ce dispositif vous permet de financer l'achat de solutions de mobilité écologiques, telles qu'un vélo, un vélo électrique ou tout autre moyen de transport respectueux de l'environnement.\n \nHandicap : des outils de sensibilisation sont mis en place ainsi que l'accès à tout moment à notre référente handicap.\n \nGénérosité : rejoignez les Linkers qui participent à l'arrondi sur salaire avec abondeme\n \nPROFIL : \nCe poste est fait pour vous si :\n \n- Vous êtes diplômé(e) d'un Bac +5 en informatique et justifiez d'une expérience minimum de 4 ans en développement d'applications d'entreprise.\n- Vous maîtrisez parfaitement l'environnement JAVA (17+) les frameworks associés (Spring / Spring Boot) et le développement d'APIs (REST, Microservices).\n- Vous êtes à l'aise avec la gestion ",
+ "lieuTravail": {
+  "libelleLieuTravail": "Lyon 1er Arrondissement",
+  "libelleCommuneLieuTravail": "Lyon",
+  "codePostalLieuTravail": "69001",
+  "codeDepartementLieuTravail": "69",
+  "syntheseLieuTravail": "69 - Lyon 1er Arrondissement"
+ },
+ "libelleCodeLieuTravail": "Lyon 1er Arrondissement (69)",
+ "deplacement": null,
+ "syntheseContrat": "CDI - Contrat travail",
+ "syntheseHoraire": null,
+ "salaire": "Annuel de 42000.0 Euros à 50000.0 Euros",
+ "listeAvantages": [],
+ "qualification": "Cadre",
+ "publicCible": null,
+ "descriptionEntreprise": "IT Link est un expert des systèmes connectés\n \nCela fait 40 ans que nous misons sur la connexion des technologies, des objets et des personnes pour apporter des réponses aux grands défis actuels de notre société (environnement, santé, sécurité).  \nNous accompagnons nos clients dans leurs projets d'innovation et de transformation, des technologies embarquées à l'application métier en passant par le cloud et la science des données.\n \nPour cela, nous comptons sur nos 950 Linkers présent.e.s sur...",
+ "syntheseSecteurActivite": "Conseil en systèmes et logiciels informatiques",
+ "experienceProfil": {
+  "experience": "1 An(s)",
+  "estUneExperienceIndispensable": true
+ },
+ "experience": {
+  "syntheseExperience": null,
+  "codeExperiencePro": "E"
+ },
+ "flagManqueDeCandidats": null,
+ "listeFormation": null,
+ "listeCompetence": null,
+ "listeSavoirEtre": null,
+ "listeLangue": null,
+ "listePermis": null,
+ "conditionTravailPoste": {
+  "libelleConditionTravail": null,
+  "commentaireConditionTravail": null,
+  "listeLibelleTypeHoraire": null,
+  "listeLibelleConditionExerciceHoraire": null,
+  "flagAccesTravailleursHandicapes": null
+ },
+ "etablissement": {
+  "adresseNonDisponible": false,
+  "libelleEnseigne": "IT Link",
+  "descriptionEtablissement": "",
+  "syntheseSecteurActivite": "",
+  "effectif": null,
+  "urlEntreprise": null,
+  "flagUrlEntrepriseInvalide": false,
+  "flagEntrepriseAdaptee": false
+ },
+ "codeTypeAffichageCoordonneesRecruteur": "V",
+ "listeOperationNationale": [
+  {
+   "codeOperationNationale": "PJE",
+   "libelleOperationNationale": "Plan \"1 jeune, 1 solution\" ",
+   "logo": null
+  }
+ ],
+ "logo": null,
+ "flagOffrePartenaireAOM": true,
+ "dateDerniereModification": "25 novembre 2026",
+ "pageEmployeurUrl": null,
+ "pageEmployeurLibelleBouton": null,
+ "flagHandiEngage": false,
+ "flagTransitionEcologique": false
+}

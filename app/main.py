@@ -11,6 +11,7 @@ from .db import ouvrir
 from .geo import chercher_communes
 from .journal import log
 from .sources.francetravail import FranceTravail
+from .sources.francetravail_site import FranceTravailSite
 from .sources.hellowork import HelloWork
 from .sources.indeed import Indeed
 from .sources.linkedin import LinkedIn
@@ -22,7 +23,8 @@ from .tournee import Tournee
 def autres_sources(cfg) -> list:
     """Sites en plus de France Travail et LinkedIn, recréés chaque nuit (compteurs de refus remis à zéro)."""
     out = []
-    for cle, classe in (("indeed", Indeed), ("wttj", WTTJ), ("hellowork", HelloWork)):
+    for cle, classe in (("indeed", Indeed), ("wttj", WTTJ), ("hellowork", HelloWork),
+                        ("francetravail_site", FranceTravailSite)):
         if (cfg.get(cle) or {}).get("actif"):
             out.append(classe(cfg[cle]))
     return out
