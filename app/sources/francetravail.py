@@ -59,11 +59,21 @@ class FranceTravail:
     def jeton(self):
         if self._jeton and time.time() < self._expire - 60:
             return self._jeton
-        r = self.s.post(JETON, params={"realm": "/partenaire"},
-                        data={"grant_type": "client_credentials", "client_id": self.id,
-                              "client_secret": self.secret, "scope": SCOPE}, timeout=20)
+        # espaces ou retours à la ligne collés avec les identifiants : retirés
+        ident, secret = (self.id or "").strip(), (self.secret or "").strip()
+        for scope in (SCOPE, "api_offresdemploiv2"):  # 2e essai sans o2dsoffre si ce scope est refusé
+            r = self.s.post(JETON, params={"realm": "/partenaire"},
+                            data={"grant_type": "client_credentials", "client_id": ident,
+                                  "client_secret": secret, "scope": scope}, timeout=20)
+            if r.status_code == 200 or "scope" not in r.text:
+                break
         if r.status_code != 200:
-            raise RuntimeError(f"jeton refusé (HTTP {r.status_code})")
+            # la réponse ne contient jamais les identifiants, seulement le code d'erreur (invalid_client…)
+            try:
+                raison = r.json().get("error_description") or r.json().get("error") or ""
+            except ValueError:
+                raison = r.text[:120]
+            raise RuntimeError(f"jeton refusé (HTTP {r.status_code}) {raison}".strip())
         d = r.json()
         self._jeton = d["access_token"]
         self._expire = time.time() + int(d.get("expires_in", 1400))
