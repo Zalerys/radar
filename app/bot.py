@@ -267,7 +267,7 @@ class Bot:
                 return self._envoyer(cid, "Ça me paraît étrange : donne un montant annuel en k€ (ex. 35).")
             p["salaire"] = int(round(v))
         elif champ in ("mots", "exclus"):
-            p[champ] = liste_mots(texte)
+            p[champ] = [] if reponse_negative(texte) else liste_mots(texte)  # « Non » = rien à noter
         elif champ == "autres":
             p["autres"] = [] if reponse_negative(texte) else \
                 [t[:80] for t in liste_mots(texte) if len(t) >= 2][:AUTRES_MAX]

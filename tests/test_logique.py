@@ -572,6 +572,13 @@ class Planning(unittest.TestCase):
         for t in ("non", "Normalement non", "Aucun.", "rien", "non merci"):
             self.assertTrue(reponse_negative(t), t)
         self.assertFalse(reponse_negative("Non-voyant accompagnant"))
+        # ancien profil enregistré avec « Non » : nettoyé à la lecture
+        db = DB(":memory:")
+        db.user_ou_nouveau(7, "Léa")
+        db.maj_user(7, profile={"metier": "Chef de projet", "exclus": ["Non"], "autres": ["Normalement non"],
+                                "mots": ["Luxe", "mode"]})
+        p = db.user(7)["profile"]
+        self.assertEqual((p["exclus"], p["autres"], p["mots"]), ([], [], ["Luxe", "mode"]))
 
     def test_meme_annonce(self):
         a = cle_offre("AXOPEN", "Développeur web fullstack H/F – Lyon - CDI", "Lyon")

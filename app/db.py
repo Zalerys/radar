@@ -4,6 +4,8 @@ import os
 import sqlite3
 import threading
 import time
+
+from .texte import reponse_negative
 from pathlib import Path
 
 SCHEMA = """
@@ -74,6 +76,11 @@ class DB:
             return None
         u = rows[0]
         u["profile"] = json.loads(u["profile"] or "{}")
+        # anciens profils : « Non » / « Normalement non » répondu à une liste = liste vide
+        for champ in ("autres", "mots", "exclus"):
+            liste = u["profile"].get(champ)
+            if isinstance(liste, list):
+                u["profile"][champ] = [x for x in liste if not reponse_negative(x)]
         return u
 
     def user_ou_nouveau(self, chat_id, first_name="", username=""):
