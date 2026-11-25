@@ -162,7 +162,7 @@ class Bot:
         if cmd == "aide":
             return self._envoyer(cid, "Chaque matin de semaine vers 8 h, je t'envoie de 3 à 5 nouvelles offres "
                                       "(France Travail et LinkedIn) triées selon ton profil, avec la raison du choix. "
-                                      "Rien ce jour-là si rien ne colle.\n\n"
+                                      "Si rien ne colle, juste un petit « Rien pour toi ce matin ».\n\n"
                                       "/profil voir ou modifier ton profil\n/stop arrêter\n/reprendre relancer\n"
                                       "/supprimer tout effacer")
         self._envoyer(cid, "Commande inconnue. /aide pour la liste.")

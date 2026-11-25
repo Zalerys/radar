@@ -103,6 +103,7 @@ class Tournee:
                 f" ({'IA' if ia else 'mots-clés'}, seuil {seuil})")
 
         self.db.purger(time.time() - self.cfg["garde_offres_jours"] * 86400)
+        self.db.set(f"tries:{jour}", ",".join(str(u["chat_id"]) for u in amis))
         self.db.set("collecte:jour", jour)
         self.db.set("collecte:fin", time.time())
         if self.li:
@@ -111,12 +112,13 @@ class Tournee:
     def envoyer(self, tg, jour: str):
         from .telegram import TelegramErreur
         total = 0
+        tries = set((self.db.get(f"tries:{jour}") or "").split(","))
         for u in self.db.amis_actifs():
             picks = self.db.picks(u["chat_id"], jour)
-            if not picks:
-                continue
+            if not picks and str(u["chat_id"]) not in tries:
+                continue  # inscrit après la collecte : on attend le lendemain
             try:
-                tg.envoyer(u["chat_id"], message(u, picks))
+                tg.envoyer(u["chat_id"], message(u, picks) if picks else message_rien(u))
             except TelegramErreur as e:
                 if e.code == 403:
                     self.db.maj_user(u["chat_id"], active=0)
@@ -129,6 +131,11 @@ class Tournee:
             total += 1
         self.db.set("envoi:jour", jour)
         log(f"Envoi {jour} : {total} message(s)")
+
+
+def message_rien(u: dict) -> str:
+    prenom = echapper(u.get("first_name") or "")
+    return f"☀️ Bonjour {prenom} ! Rien pour toi ce matin." if prenom else "☀️ Rien pour toi ce matin."
 
 
 def message(u: dict, picks: list) -> str:

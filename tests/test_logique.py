@@ -261,7 +261,14 @@ class Planning(unittest.TestCase):
         t.collecter("2026-12-01")
         tg2 = FauxTG()
         t.envoyer(tg2, "2026-12-01")
-        self.assertEqual(tg2.envois, [])
+        self.assertEqual(len(tg2.envois), 1)
+        self.assertIn("Rien pour toi ce matin", tg2.envois[0][1])
+        # un ami inscrit après la collecte ne reçoit pas de « rien »
+        db.user_ou_nouveau(6, "Tom")
+        db.maj_user(6, invited=1, active=1, profile=PROFIL)
+        tg3 = FauxTG()
+        t.envoyer(tg3, "2026-12-01")
+        self.assertEqual([c for c, _, _ in tg3.envois], [5])
 
     def test_message_echappe(self):
         u = {"first_name": "<Léa>"}

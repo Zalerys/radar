@@ -9,7 +9,7 @@ Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de tes
 - `/profil` modifier, `/stop` pause, `/reprendre`, `/supprimer` tout effacer, `/aide`.
 - 5 h 30 : collecte France Travail (API Offres d'emploi v2) + LinkedIn sans compte (requêtes espacées de 15 s),
   dédoublonnage, filtre dur (contrat, mots à éviter, salaire), note 0-100 par Mistral (repli mots-clés sans clé).
-- 8 h : envoi des offres retenues ; une offre déjà envoyée ne revient jamais ; rien si rien ne colle.
+- 8 h : envoi des offres retenues ; une offre déjà envoyée ne revient jamais ; si rien ne colle, un court « Rien pour toi ce matin ».
 
 ## Secrets (panneau Secrets du dashboard)
 
