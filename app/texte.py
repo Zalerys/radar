@@ -244,6 +244,27 @@ def intitules(p: dict) -> list:
     return out
 
 
+def reponse_negative(s: str) -> bool:
+    """« non », « normalement non », « aucun », « rien »… : l'ami n'a rien à ajouter."""
+    n = norm(s or "").strip(" .!")
+    return bool(re.fullmatch(r"((normalement|pas vraiment|je crois|je pense|bah|euh|ben)\s*)*"
+                             r"(non|nan|aucun|aucune|rien|pas d autres?|non merci|nope|-)(\s*merci)?", n))
+
+
+def repartir_metiers(texte: str, autres=None) -> tuple:
+    """« A, B; C » -> (« A », [B, C] + anciens autres noms), sans doublon, AUTRES_MAX au plus."""
+    morceaux = [m.strip(" .") for m in re.split(r"[,;\n]+", texte or "")]
+    morceaux = [m[:80] for m in morceaux if len(m.strip()) >= 2]
+    if not morceaux:
+        return (texte or "").strip()[:80], list(autres or [])
+    metier, suite, vus = morceaux[0], [], {norm(morceaux[0])}
+    for t in morceaux[1:] + [a for a in (autres or []) if not reponse_negative(a)]:
+        if norm(t) not in vus:
+            vus.add(norm(t))
+            suite.append(t)
+    return metier, suite[:AUTRES_MAX]
+
+
 def liste_mots(s: str) -> list:
     out = []
     for p in re.split(r"[,;\n]+", s or ""):

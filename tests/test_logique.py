@@ -22,7 +22,7 @@ from app.sources.hellowork import age_s as hw_age, analyser_fiche as hw_fiche, a
 from app.sources.indeed import convertir as indeed_convertir  # noqa: E402
 from app.sources.francetravail_site import age_s as ft_age, analyser_detail as ft_detail, analyser_recherche as ft_recherche  # noqa: E402
 from app.sources.wttj import convertir as wttj_convertir  # noqa: E402
-from app.texte import cle_offre, detecter_contrat, intitules, meme_annonce, salaire_max_k  # noqa: E402
+from app.texte import cle_offre, detecter_contrat, intitules, meme_annonce, repartir_metiers, reponse_negative, salaire_max_k  # noqa: E402
 from app.tournee import Tournee, cle_recherche, fusionner, message, sans_doublons  # noqa: E402
 
 FIX = RACINE / "tests" / "fixtures"
@@ -558,6 +558,20 @@ class Planning(unittest.TestCase):
         tg3 = FauxTG()
         t.envoyer(tg3, "2026-12-01")
         self.assertEqual([c for c, _, _ in tg3.envois], [5])
+
+    def test_plusieurs_metiers(self):
+        texte = ("Chef de projet, assistant chef de projet, visuel merchandising, chargé de communication, "
+                 "chef de projet influence")
+        m, a = repartir_metiers(texte, ["Normalement non"])
+        self.assertEqual(m, "Chef de projet")
+        self.assertEqual(a, ["assistant chef de projet", "visuel merchandising", "chargé de communication",
+                             "chef de projet influence"])
+        self.assertEqual(repartir_metiers("Développeur web", ["Intégrateur"]), ("Développeur web", ["Intégrateur"]))
+        m, a = repartir_metiers("Comptable, comptable ; Aide-comptable", ["Aide comptable", "Gestionnaire paie"])
+        self.assertEqual((m, a), ("Comptable", ["Aide-comptable", "Gestionnaire paie"]))
+        for t in ("non", "Normalement non", "Aucun.", "rien", "non merci"):
+            self.assertTrue(reponse_negative(t), t)
+        self.assertFalse(reponse_negative("Non-voyant accompagnant"))
 
     def test_meme_annonce(self):
         a = cle_offre("AXOPEN", "Développeur web fullstack H/F – Lyon - CDI", "Lyon")

@@ -5,6 +5,7 @@ import re
 from .journal import log
 from .telegram import TelegramErreur
 from .texte import (ANGLAIS, AUTRES_MAX, CONTRATS, FREQUENCES, NIVEAUX, echapper, frequence, lire_langues,
+                    repartir_metiers, reponse_negative,
                     liste_mots, texte_langues)
 
 RAYONS = [10, 20, 30, 50, 100]
@@ -250,7 +251,9 @@ class Bot:
         if champ == "metier":
             if len(texte) < 2:
                 return self._envoyer(cid, "Un peu plus précis ?")
-            p["metier"] = texte[:80]
+            # plusieurs métiers d'un coup (« chef de projet, chargé de communication… ») : le 1er devient
+            # le métier, les suivants passent en tête des « autres noms » (chacun est cherché à part)
+            p["metier"], p["autres"] = repartir_metiers(texte, p.get("autres"))
         elif champ == "ville":
             return self._ville(u, texte)
         elif champ == "salaire":
@@ -266,7 +269,8 @@ class Bot:
         elif champ in ("mots", "exclus"):
             p[champ] = liste_mots(texte)
         elif champ == "autres":
-            p["autres"] = [t[:80] for t in liste_mots(texte) if len(t) >= 2][:AUTRES_MAX]
+            p["autres"] = [] if reponse_negative(texte) else \
+                [t[:80] for t in liste_mots(texte) if len(t) >= 2][:AUTRES_MAX]
         elif champ == "langues":
             langues, inconnues = lire_langues(texte)
             if inconnues:
