@@ -13,7 +13,9 @@ from app import bot as botmod  # noqa: E402
 from app.config import Secrets, charger_config  # noqa: E402
 from app.db import DB  # noqa: E402
 from app.main import a_faire  # noqa: E402
-from app.score import classer, ecart_anglais, ecart_niveau, eliminee, score_mots  # noqa: E402
+from app.score import (classer, ecart_anglais, ecart_langues, ecart_niveau, eliminee, langues_exigees,  # noqa: E402
+                       score_mots)
+from app.texte import lire_langues  # noqa: E402
 from app.sources.francetravail import convertir  # noqa: E402
 from app.sources.linkedin import analyser_fiche, analyser_recherche  # noqa: E402
 from app.texte import cle_offre, detecter_contrat, intitules, salaire_max_k  # noqa: E402
@@ -134,6 +136,26 @@ class Score(unittest.TestCase):
         self.assertEqual(ecart_anglais(en, dict(PROFIL, anglais="scolaire")), 15)
         self.assertEqual(ecart_anglais(fr, dict(PROFIL, anglais="aucun")), 0)
         self.assertEqual(ecart_anglais(exige, dict(PROFIL, anglais="courant")), 0)
+
+    def test_autres_langues(self):
+        self.assertEqual(lire_langues("Espagnol courant, allemand (notions) et italien bilingue, anglais"),
+                         ({"espagnol": "courant", "allemand": "scolaire", "italien": "bilingue"}, []))
+        self.assertEqual(lire_langues("klingon courant")[1], ["klingon courant"])
+        self.assertEqual(lire_langues("portugais")[0], {"portugais": "courant"})
+        de = offre(title="Développeur web", description="React. Allemand courant indispensable.")
+        de2 = offre(title="Développeur web germanophone", description="React.")
+        es = offre(title="Développeur web", description="React. Maîtrise de l'espagnol exigée.")
+        cite = offre(title="Développeur web", description="React, pour le marché allemand.")
+        self.assertEqual(langues_exigees(de), {"allemand"})
+        self.assertEqual(langues_exigees(de2), {"allemand"})
+        self.assertEqual(langues_exigees(es), {"espagnol"})
+        self.assertEqual(langues_exigees(cite), set())
+        self.assertEqual(ecart_langues(de, PROFIL)[0], 30)
+        self.assertEqual(ecart_langues(de, dict(PROFIL, langues={"allemand": "scolaire"}))[0], 15)
+        malus, bonus, raison = ecart_langues(es, dict(PROFIL, langues={"espagnol": "courant"}))
+        self.assertEqual((malus, bonus), (0, 10))
+        self.assertIn("espagnol", raison)
+        self.assertGreater(score_mots(es, dict(PROFIL, langues={"espagnol": "bilingue"}))[0], score_mots(es, PROFIL)[0])
 
     def test_repli_sans_cle(self):
         out = classer([offre(title="Développeur web React", key="a"), offre(title="Boulanger", key="b")],
@@ -280,6 +302,10 @@ class Conversation(unittest.TestCase):
         self.b.traiter(msg(2, "courant"))  # texte au lieu d'un bouton : on redemande
         self.assertEqual(self.db.user(2)["step"], "anglais")
         self.b.traiter(bouton(2, "ang:scolaire"))
+        self.assertEqual(self.db.user(2)["step"], "langues")
+        self.b.traiter(msg(2, "elfique"))  # langue inconnue : on redemande
+        self.assertEqual(self.db.user(2)["step"], "langues")
+        self.b.traiter(msg(2, "Espagnol courant, allemand scolaire"))
         self.assertEqual(self.db.user(2)["step"], "frequence")
         self.b.traiter(bouton(2, "frq:4"))  # valeur inconnue : ignorée
         self.assertEqual(self.db.user(2)["step"], "frequence")
@@ -292,6 +318,8 @@ class Conversation(unittest.TestCase):
         self.assertEqual(p["autres"], ["Intégrateur web", "développeur front"])  # 2 au plus
         self.assertEqual(p["niveau"], "debutant")
         self.assertEqual(p["anglais"], "scolaire")
+        self.assertEqual(p["langues"], {"espagnol": "courant", "allemand": "scolaire"})
+        self.assertIn("espagnol courant", self.tg.envois[-1][1])
         self.assertIn("Débutant", self.tg.envois[-1][1])
         self.assertEqual(p["ville"]["insee"], "69123")
         self.assertEqual(p["rayon"], 30)

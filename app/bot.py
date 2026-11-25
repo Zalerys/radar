@@ -4,18 +4,21 @@ import re
 
 from .journal import log
 from .telegram import TelegramErreur
-from .texte import ANGLAIS, AUTRES_MAX, CONTRATS, FREQUENCES, NIVEAUX, echapper, frequence, liste_mots
+from .texte import (ANGLAIS, AUTRES_MAX, CONTRATS, FREQUENCES, NIVEAUX, echapper, frequence, lire_langues,
+                    liste_mots, texte_langues)
 
 RAYONS = [10, 20, 30, 50, 100]
 ESSAIS_MAX = 5
-ORDRE = ["metier", "autres", "ville", "rayon", "contrats", "niveau", "salaire", "mots", "exclus", "anglais", "frequence"]
-TEXTE_LIBRE = ("metier", "autres", "ville", "salaire", "mots", "exclus")
+ORDRE = ["metier", "autres", "ville", "rayon", "contrats", "niveau", "salaire", "mots", "exclus", "anglais", "langues",
+         "frequence"]
+TEXTE_LIBRE = ("metier", "autres", "ville", "salaire", "mots", "exclus", "langues")
 A_BOUTONS = ("rayon", "contrats", "niveau", "anglais", "frequence")
 LIBELLES = {
     "metier": "Métier",
     "autres": "Autres noms",
     "niveau": "Niveau",
     "anglais": "Anglais",
+    "langues": "Autres langues",
     "ville": "Ville",
     "rayon": "Rayon",
     "contrats": "Contrat",
@@ -56,6 +59,8 @@ def resume_profil(p: dict) -> str:
             return NIVEAUX.get(v or "", "peu importe")
         if champ == "anglais":
             return ANGLAIS.get(v or "", "—")
+        if champ == "langues":
+            return echapper(texte_langues(v)) if v else "—"
         if champ == "frequence":
             n = frequence(p)
             return f"{n} fois par semaine ({FREQUENCES[n][1].lower()})" if n > 1 else "1 fois par semaine (le lundi)"
@@ -203,6 +208,10 @@ class Bot:
             self._envoyer(cid, "Ton <b>niveau d'anglais</b> ? (pour écarter les offres qui en demandent plus)",
                           [[{"text": t, "callback_data": f"ang:{c}"} for c, t in list(ANGLAIS.items())[:2]],
                            [{"text": t, "callback_data": f"ang:{c}"} for c, t in list(ANGLAIS.items())[2:]]])
+        elif champ == "langues":
+            self._envoyer(cid, "Tu parles <b>d'autres langues</b> (en plus du français et de l'anglais) ? "
+                               "Avec ton niveau, séparées par des virgules (ex. « espagnol courant, allemand scolaire »).",
+                          passer)
         elif champ == "ville":
             self._envoyer(cid, "Dans quelle <b>ville</b> ?")
         elif champ == "rayon":
@@ -258,6 +267,12 @@ class Bot:
             p[champ] = liste_mots(texte)
         elif champ == "autres":
             p["autres"] = [t[:80] for t in liste_mots(texte) if len(t) >= 2][:AUTRES_MAX]
+        elif champ == "langues":
+            langues, inconnues = lire_langues(texte)
+            if inconnues:
+                return self._envoyer(cid, f"Je ne reconnais pas « {echapper(inconnues[0][:40])} ». Écris le nom de la "
+                                          "langue puis le niveau (scolaire, courant, bilingue), ou touche Passer.")
+            p["langues"] = dict(list(langues.items())[:6])
         self._fin_champ(cid, p, champ)
 
     def _ville(self, u, texte):
@@ -328,6 +343,8 @@ class Bot:
                 p["salaire"] = None
             elif val in ("mots", "exclus", "autres"):
                 p[val] = []
+            elif val == "langues":
+                p["langues"] = {}
             return self._fin_champ(cid, p, val)
         if genre == "rayon" and u["step"] == "rayon" and val.isdigit():
             p["rayon"] = int(val)

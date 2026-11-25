@@ -8,7 +8,7 @@ import re
 
 from .ia import NOMS, demander
 from .journal import log
-from .texte import CONTRATS, NIVEAUX, detecter_contrat, intitules, mots, norm, salaire_max_k
+from .texte import CONTRATS, LANGUES, NIVEAUX, detecter_contrat, intitules, mots, norm, salaire_max_k
 
 
 def contrat_offre(o: dict) -> str:
@@ -109,6 +109,40 @@ def ecart_anglais(o: dict, p: dict) -> int:
     return 0
 
 
+_EXIGE = r"(courant|courante|bilingue|natif|native|fluent|professionnel|operationnel|indispensable|exige|exigee|requis|requise|obligatoire|imperatif|imperative|maitrise|maitriser|parfait|parfaite|parle|parlant|parlez|parler|speaking|required|mandatory)"
+_PHONES = {"espagnol": "hispanophone", "allemand": "germanophone", "italien": "italophone", "portugais": "lusophone",
+           "néerlandais": "neerlandophone", "arabe": "arabophone", "russe": "russophone", "chinois": "sinophone"}
+
+
+def langues_exigees(o: dict) -> set:
+    """Langues autres que l'anglais que l'offre demande vraiment (pas juste citées : « marché allemand »)."""
+    t = norm(f"{o.get('title', '')} {o.get('description') or ''}")
+    exigees = set()
+    for nom, formes in LANGUES.items():
+        f = "|".join(re.escape(x) for x in formes)
+        if (re.search(rf"\b({f})\s+(?:\w+\s+){{0,2}}{_EXIGE}\b", t)
+                or re.search(rf"\b{_EXIGE}\s+(?:\w+\s+){{0,2}}(?:l |de l |en |in )?({f})\b", t)
+                or re.search(rf"\b(langues?|language)\s*:?\s*(?:\w+\s+){{0,3}}({f})\b", t)
+                or (nom in _PHONES and re.search(rf"\b{_PHONES[nom]}s?\b", t))):
+            exigees.add(nom)
+    return exigees
+
+
+def ecart_langues(o: dict, p: dict):
+    """(pénalité, bonus, raison) selon les langues autres que l'anglais demandées par l'offre."""
+    exigees = langues_exigees(o)
+    if not exigees:
+        return 0, 0, ""
+    siennes = p.get("langues") or {}
+    manque = [l for l in exigees if l not in siennes]
+    faible = [l for l in exigees if siennes.get(l) == "scolaire"]
+    if manque:
+        return 30, 0, ""
+    if faible:
+        return 15, 0, ""
+    return 0, 10, "tu parles " + " et ".join(sorted(exigees))
+
+
 def score_mots(o: dict, p: dict):
     """Score 0-100 sans IA et une ligne « pourquoi »."""
     titre = norm(o.get("title"))
@@ -168,6 +202,10 @@ def score_mots(o: dict, p: dict):
 
     s -= ecart_niveau(o, p)
     s -= ecart_anglais(o, p)
+    malus, bonus, raison = ecart_langues(o, p)
+    s += bonus - malus
+    if raison:
+        raisons.append(raison)
 
     if m_tous and not any(_present(m, corps) for m in m_tous):
         s = min(s, 25)  # le métier n'apparaît nulle part : hors sujet
@@ -195,7 +233,8 @@ def _profil_texte(p: dict) -> str:
         "Niveau d'expérience : " + NIVEAUX.get(p.get("niveau") or "", "non précisé"),
         "Langues : français, " + {"aucun": "ne parle pas anglais", "scolaire": "anglais scolaire",
                                   "courant": "anglais courant", "bilingue": "anglais bilingue"}.get(
-            p.get("anglais") or "", "anglais non précisé"),
+            p.get("anglais") or "", "anglais non précisé")
+        + ("".join(f", {l} {n}" for l, n in p["langues"].items()) if p.get("langues") else " ; aucune autre langue"),
         f"Ville : {p.get('ville', {}).get('nom')} (rayon {p.get('rayon') or 20} km)",
         "Contrats : " + (", ".join(CONTRATS[c] for c in p.get("contrats") or []) or "tous"),
         f"Salaire minimum : {p['salaire']} k€ brut/an" if p.get("salaire") else "Salaire minimum : non précisé",

@@ -23,6 +23,67 @@ ANGLAIS = {
     "courant": "Courant",
     "bilingue": "Bilingue",
 }
+# Autres langues que l'anglais : nom affiché -> façons de l'écrire (sans accents, minuscules), FR et EN
+LANGUES = {
+    "espagnol": ("espagnol", "spanish", "castillan", "espanol"),
+    "allemand": ("allemand", "german", "deutsch"),
+    "italien": ("italien", "italian", "italiano"),
+    "portugais": ("portugais", "portuguese", "portugues"),
+    "néerlandais": ("neerlandais", "dutch", "flamand", "hollandais"),
+    "arabe": ("arabe", "arabic"),
+    "chinois": ("chinois", "mandarin", "chinese"),
+    "japonais": ("japonais", "japanese"),
+    "russe": ("russe", "russian"),
+    "polonais": ("polonais", "polish"),
+    "turc": ("turc", "turkish"),
+    "roumain": ("roumain", "romanian"),
+    "ukrainien": ("ukrainien", "ukrainian"),
+    "coréen": ("coreen", "korean"),
+    "hébreu": ("hebreu", "hebrew"),
+    "suédois": ("suedois", "swedish"),
+    "danois": ("danois", "danish"),
+    "norvégien": ("norvegien", "norwegian"),
+    "grec": ("grec", "greek"),
+    "hindi": ("hindi",),
+    "vietnamien": ("vietnamien", "vietnamese"),
+    "créole": ("creole",),
+    "breton": ("breton",),
+    "basque": ("basque",),
+    "catalan": ("catalan",),
+    "corse": ("corse",),
+    "langue des signes": ("langue des signes", "lsf"),
+}
+_MOTS_NIVEAU = [  # (niveau, mots qui l'annoncent) ; « courant » par défaut
+    ("bilingue", ("bilingue", "natif", "native", "maternelle", "c2", "parfait", "parfaitement")),
+    ("scolaire", ("scolaire", "notions", "notion", "debutant", "debutante", "basique", "bases", "base", "un peu",
+                  "a1", "a2", "b1", "moyen", "petit")),
+    ("courant", ("courant", "bon", "bien", "professionnel", "pro", "b2", "c1", "fluent", "couramment", "operationnel")),
+]
+
+
+def lire_langues(texte: str):
+    """« Espagnol courant, allemand (notions) » -> ({"espagnol": "courant", "allemand": "scolaire"}, [non reconnus])."""
+    trouvees, inconnues = {}, []
+    for morceau in re.split(r"[,;/\n]+|\bet\b", texte or ""):
+        n = norm(morceau)
+        if not n:
+            continue
+        langue = next((nom for nom, formes in LANGUES.items()
+                       if any(re.search(rf"\b{re.escape(f)}\b", n) for f in formes)), None)
+        if not langue:
+            if not re.search(r"\b(anglais|english|francais|french)\b", n):  # déjà demandées à part
+                inconnues.append(morceau.strip())
+            continue
+        niveau = next((niv for niv, mots_n in _MOTS_NIVEAU
+                       if any(re.search(rf"\b{re.escape(m)}\b", n) for m in mots_n)), "courant")
+        trouvees[langue] = niveau
+    return trouvees, inconnues
+
+
+def texte_langues(langues: dict) -> str:
+    return ", ".join(f"{l} {n}" for l, n in (langues or {}).items())
+
+
 FREQUENCES = {  # envois par semaine -> jours (0 = lundi), texte
     5: ([0, 1, 2, 3, 4], "Tous les jours de semaine"),
     3: ([0, 2, 4], "Lundi, mercredi et vendredi"),
