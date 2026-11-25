@@ -10,7 +10,7 @@ Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de tes
 - 7 h 15 : collecte LinkedIn sans compte (requêtes espacées de 15 s)
   + Indeed (API de l'appli mobile) + Welcome to the Jungle (index Algolia public) + HelloWork (page de recherche),
   chaque site activable dans `config/config.json` (`actif`), une panne d'un site n'arrête pas les autres,
-  dédoublonnage, filtre dur (contrat, mots à éviter, salaire), note 0-100 par l'IA : modèle local de la tour (Ollama) d'abord, puis Mistral jusqu'au 20/12/2026 puis Claude
+  dédoublonnage, filtre dur (contrat, mots à éviter, salaire, distance : lieu géocodé via geo.api.gouv.fr, écarté au-delà du rayon + 5 km), note 0-100 par l'IA : modèle local de la tour (Ollama) d'abord, puis Mistral jusqu'au 20/12/2026 puis Claude
   (date dans `config/config.json` → `ia.mistral_jusqu_au`), l'un relaie l'autre en cas d'échec, repli mots-clés sans clé.
 - 8 h : envoi des offres retenues ; une offre déjà envoyée ne revient jamais ; si rien ne colle, un court « Rien pour toi ce matin ».
 
