@@ -1,0 +1,374 @@
+"""Conversation Telegram : code d'invitation, questionnaire de profil, commandes."""
+import hmac
+import io
+import re
+
+from .journal import log
+from .telegram import TelegramErreur
+from .texte import CONTRATS, echapper, liste_mots
+
+RAYONS = [10, 20, 30, 50, 100]
+ESSAIS_MAX = 5
+ORDRE = ["metier", "ville", "rayon", "contrats", "salaire", "mots", "exclus", "cv"]
+LIBELLES = {
+    "metier": "Métier",
+    "ville": "Ville",
+    "rayon": "Rayon",
+    "contrats": "Contrat",
+    "salaire": "Salaire min.",
+    "mots": "Mots-clés",
+    "exclus": "À éviter",
+    "cv": "CV",
+}
+COMMANDES = [
+    ("profil", "Voir ou modifier mon profil"),
+    ("stop", "Ne plus recevoir d'offres"),
+    ("reprendre", "Recevoir à nouveau les offres"),
+    ("supprimer", "Effacer toutes mes données"),
+    ("aide", "Comment ça marche"),
+]
+
+
+def code_valide(propose: str, attendu: str) -> bool:
+    a = (propose or "").strip().lower().encode()
+    b = (attendu or "").strip().lower().encode()
+    return bool(b) and hmac.compare_digest(a, b)
+
+
+def texte_cv(pdf: bytes, max_car=6000) -> str:
+    from pypdf import PdfReader
+    lecteur = PdfReader(io.BytesIO(pdf))
+    morceaux = []
+    for page in lecteur.pages[:4]:
+        morceaux.append(page.extract_text() or "")
+    t = re.sub(r"[ \t]+", " ", "\n".join(morceaux))
+    t = re.sub(r"\n\s*\n+", "\n", t).strip()
+    return t[:max_car]
+
+
+def resume_profil(p: dict, cv: bool) -> str:
+    def val(champ):
+        v = p.get(champ)
+        if champ == "ville":
+            return echapper(v["nom"]) if v else "—"
+        if champ == "rayon":
+            return f"{v} km" if v else "—"
+        if champ == "contrats":
+            return ", ".join(CONTRATS[c] for c in v) if v else "tous"
+        if champ == "salaire":
+            return f"{v} k€ brut/an" if v else "non précisé"
+        if champ in ("mots", "exclus"):
+            return echapper(", ".join(v)) if v else "—"
+        if champ == "cv":
+            return "envoyé" if cv else "non"
+        return echapper(v) if v else "—"
+    return "\n".join(f"<b>{LIBELLES[c]}</b> : {val(c)}" for c in ORDRE)
+
+
+class Bot:
+    def __init__(self, tg, db, secrets):
+        self.tg = tg
+        self.db = db
+        self.code = secrets.code
+        self.geo = None  # fonction de recherche de commune (injectée pour les tests)
+
+    # ------------------------------------------------------------ entrée
+    def traiter(self, upd: dict):
+        try:
+            if "callback_query" in upd:
+                self._bouton(upd["callback_query"])
+            elif "message" in upd:
+                self._message(upd["message"])
+        except TelegramErreur as e:
+            log("Telegram :", e)
+        except Exception as e:  # une erreur sur un message ne doit pas arrêter le bot
+            log("Erreur en traitant un message :", type(e).__name__, e)
+
+    def _message(self, m: dict):
+        chat = m.get("chat", {})
+        if chat.get("type") != "private":
+            return
+        cid = chat["id"]
+        de = m.get("from", {})
+        u = self.db.user_ou_nouveau(cid, de.get("first_name", ""), de.get("username", ""))
+        texte = (m.get("text") or "").strip()
+
+        if not u["invited"]:
+            self._invitation(u, texte)
+            return
+
+        if texte.startswith("/"):
+            cmd = texte.split()[0][1:].split("@")[0].lower()
+            return self._commande(u, cmd)
+
+        if "document" in m:
+            return self._document(u, m["document"])
+
+        etape = u["step"] or ""
+        if etape.startswith("ville_choix"):
+            etape = "ville"
+        if etape in ("metier", "ville", "salaire", "mots", "exclus"):
+            return self._reponse(u, etape, texte)
+        if etape in ("rayon", "contrats", "cv"):
+            return self._envoyer(cid, "Utilise les boutons du message ci-dessus 🙂")
+        self._envoyer(cid, "Je ne comprends que les commandes : /profil, /stop, /reprendre, /supprimer, /aide.")
+
+    # ------------------------------------------------------------ invitation
+    def _invitation(self, u, texte):
+        cid = u["chat_id"]
+        if u["tries"] >= ESSAIS_MAX:
+            return
+        propose = texte
+        if texte.startswith("/start"):
+            propose = texte[len("/start"):].strip()
+            if not propose:
+                return self._envoyer(cid, "Bonjour 👋 Ce bot est réservé aux amis de Gustave. Envoie-moi ton code d'invitation.")
+        if code_valide(propose, self.code):
+            self.db.maj_user(cid, invited=1, tries=0)
+            log(f"Nouvel ami invité : {cid}")
+            self._envoyer(cid, "Code bon ✅ Chaque matin de semaine vers 8 h, je t'enverrai les offres d'emploi "
+                               "qui collent le mieux à ton profil. Quelques questions pour le remplir :")
+            self._demander(cid, "metier", suite=True)
+        else:
+            self.db.maj_user(cid, tries=u["tries"] + 1)
+            if u["tries"] + 1 < ESSAIS_MAX:
+                self._envoyer(cid, "Code incorrect.")
+
+    # ------------------------------------------------------------ commandes
+    def _commande(self, u, cmd):
+        cid = u["chat_id"]
+        complet = bool(u["profile"].get("metier") and u["profile"].get("ville"))
+        if cmd == "start":
+            if complet:
+                return self._afficher_profil(u)
+            return self._demander(cid, "metier", suite=True)
+        if cmd == "profil":
+            if not complet:
+                return self._demander(cid, ORDRE[0], suite=True)
+            return self._afficher_profil(u)
+        if cmd == "stop":
+            self.db.maj_user(cid, active=0)
+            return self._envoyer(cid, "C'est noté, je ne t'envoie plus rien. /reprendre pour relancer, "
+                                      "/supprimer pour effacer tes données.")
+        if cmd == "reprendre":
+            if not complet:
+                return self._demander(cid, ORDRE[0], suite=True)
+            self.db.maj_user(cid, active=1)
+            return self._envoyer(cid, "C'est reparti : prochaines offres un matin de semaine vers 8 h.")
+        if cmd == "supprimer":
+            return self._envoyer(cid, "Effacer ton profil, ton CV et l'historique des offres ?",
+                                 [[{"text": "Oui, tout effacer", "callback_data": "del:oui"},
+                                   {"text": "Non", "callback_data": "del:non"}]])
+        if cmd == "aide":
+            return self._envoyer(cid, "Chaque matin de semaine vers 8 h, je t'envoie de 3 à 5 nouvelles offres "
+                                      "(France Travail et LinkedIn) triées selon ton profil, avec la raison du choix. "
+                                      "Rien ce jour-là si rien ne colle.\n\n"
+                                      "/profil voir ou modifier ton profil\n/stop arrêter\n/reprendre relancer\n"
+                                      "/supprimer tout effacer")
+        self._envoyer(cid, "Commande inconnue. /aide pour la liste.")
+
+    def _afficher_profil(self, u):
+        p = u["profile"]
+        etat = "✅ actif" if u["active"] else "⏸ en pause (/reprendre)"
+        boutons, ligne = [], []
+        for c in ORDRE:
+            ligne.append({"text": LIBELLES[c], "callback_data": f"edit:{c}"})
+            if len(ligne) == 3:
+                boutons.append(ligne)
+                ligne = []
+        if ligne:
+            boutons.append(ligne)
+        self._envoyer(u["chat_id"], f"<b>Ton profil</b> ({etat})\n\n{resume_profil(p, bool(u['cv_text']))}\n\n"
+                                    "Touche un champ pour le modifier.", boutons)
+
+    # ------------------------------------------------------------ questions
+    def _demander(self, cid, champ, suite):
+        """Pose la question d'un champ. suite=True : on enchaîne sur le champ suivant ensuite."""
+        u = self.db.user(cid)
+        p = u["profile"]
+        p["_suite"] = suite
+        self.db.maj_user(cid, step=champ, profile=p)
+        passer = [[{"text": "Passer", "callback_data": f"skip:{champ}"}]]
+        if champ == "metier":
+            self._envoyer(cid, "Quel <b>métier</b> ou poste cherches-tu ? (ex. « développeur web », « comptable »)")
+        elif champ == "ville":
+            self._envoyer(cid, "Dans quelle <b>ville</b> ?")
+        elif champ == "rayon":
+            self._envoyer(cid, "Jusqu'à quelle <b>distance</b> de cette ville ?",
+                          [[{"text": f"{r} km", "callback_data": f"rayon:{r}"} for r in RAYONS]])
+        elif champ == "contrats":
+            self.db.maj_user(cid, profile={**p, "_choix": list(p.get("contrats") or [])})
+            self._envoyer(cid, "Quels <b>contrats</b> ? Coche puis valide (rien de coché = tous).",
+                          self._boutons_contrats(p.get("contrats") or []))
+        elif champ == "salaire":
+            self._envoyer(cid, "<b>Salaire minimum</b> en k€ brut par an ? (ex. 35)", passer)
+        elif champ == "mots":
+            self._envoyer(cid, "<b>Mots-clés</b> qui comptent pour toi, séparés par des virgules "
+                               "(compétences, outils, secteur, télétravail…)", passer)
+        elif champ == "exclus":
+            self._envoyer(cid, "Des mots à <b>éviter</b> ? (ex. « commercial, nuit »)", passer)
+        elif champ == "cv":
+            self._envoyer(cid, "Tu peux m'envoyer ton <b>CV en PDF</b> pour un tri plus fin. "
+                               "J'en garde seulement le texte.", passer)
+
+    def _boutons_contrats(self, choix):
+        codes = list(CONTRATS)
+        lignes = []
+        for i in range(0, len(codes), 3):
+            lignes.append([{"text": ("✅ " if c in choix else "") + CONTRATS[c], "callback_data": f"ct:{c}"}
+                           for c in codes[i:i + 3]])
+        lignes.append([{"text": "Valider", "callback_data": "ct:ok"}])
+        return lignes
+
+    def _reponse(self, u, champ, texte):
+        cid = u["chat_id"]
+        p = u["profile"]
+        if not texte:
+            return self._envoyer(cid, "Réponds par un message texte.")
+        if champ == "metier":
+            if len(texte) < 2:
+                return self._envoyer(cid, "Un peu plus précis ?")
+            p["metier"] = texte[:80]
+        elif champ == "ville":
+            return self._ville(u, texte)
+        elif champ == "salaire":
+            m = re.search(r"\d+(?:[.,]\d+)?", texte.replace(" ", ""))
+            if not m:
+                return self._envoyer(cid, "Donne un nombre en k€ (ex. 35), ou touche Passer.")
+            v = float(m.group().replace(",", "."))
+            if v >= 1000:
+                v = v / 1000
+            if v < 5 or v > 500:
+                return self._envoyer(cid, "Ça me paraît étrange : donne un montant annuel en k€ (ex. 35).")
+            p["salaire"] = int(round(v))
+        elif champ in ("mots", "exclus"):
+            p[champ] = liste_mots(texte)
+        self._fin_champ(cid, p, champ)
+
+    def _ville(self, u, texte):
+        cid = u["chat_id"]
+        try:
+            trouvees = self.geo(texte) if self.geo else []
+        except Exception as e:
+            log("geo.api.gouv.fr :", type(e).__name__)
+            trouvees = None
+        if trouvees is None:
+            p = u["profile"]
+            p["ville"] = {"nom": texte[:60], "insee": "", "cp": "", "dep": ""}
+            return self._fin_champ(cid, p, "ville")
+        if not trouvees:
+            return self._envoyer(cid, "Je ne trouve pas cette commune. Essaie l'orthographe exacte (ex. « Lyon »).")
+        p = u["profile"]
+        p["_villes"] = trouvees
+        self.db.maj_user(cid, profile=p, step="ville_choix")
+        if len(trouvees) == 1:
+            return self._choisir_ville(cid, 0)
+        boutons = [[{"text": f"{v['nom']} ({v['dep']})", "callback_data": f"ville:{i}"}] for i, v in enumerate(trouvees)]
+        self._envoyer(cid, "Laquelle ?", boutons)
+
+    def _choisir_ville(self, cid, i):
+        u = self.db.user(cid)
+        p = u["profile"]
+        villes = p.pop("_villes", None) or []
+        if i >= len(villes):
+            return self._demander(cid, "ville", p.get("_suite", True))
+        p["ville"] = villes[i]
+        self._fin_champ(cid, p, "ville")
+
+    def _fin_champ(self, cid, p, champ):
+        suite = p.get("_suite", True)
+        self.db.maj_user(cid, profile=p)
+        if suite and champ != ORDRE[-1]:
+            return self._demander(cid, ORDRE[ORDRE.index(champ) + 1], suite=True)
+        self._terminer(cid)
+
+    def _terminer(self, cid):
+        u = self.db.user(cid)
+        premiere = bool(u["profile"].get("_suite", True))
+        p = {k: v for k, v in u["profile"].items() if not k.startswith("_")}
+        if premiere:
+            self.db.maj_user(cid, profile=p, step=None, active=1)
+            intro = "Profil enregistré ✅ Premières offres un prochain matin de semaine vers 8 h."
+        else:
+            self.db.maj_user(cid, profile=p, step=None)
+            intro = "Profil mis à jour ✅" + ("" if u["active"] else " (envois en pause : /reprendre)")
+        u = self.db.user(cid)
+        self._envoyer(cid, f"{intro}\n\n{resume_profil(p, bool(u['cv_text']))}\n\n/profil pour modifier, /stop pour arrêter.")
+
+    def _document(self, u, doc):
+        cid = u["chat_id"]
+        if u["step"] not in ("cv", None) and u["step"]:
+            return self._envoyer(cid, "Réponds d'abord à la question en cours, ou envoie le CV après via /profil.")
+        nom = (doc.get("file_name") or "").lower()
+        if doc.get("mime_type") != "application/pdf" and not nom.endswith(".pdf"):
+            return self._envoyer(cid, "J'accepte seulement un CV en PDF.")
+        try:
+            contenu = self.tg.telecharger(doc["file_id"])
+            texte = texte_cv(contenu)
+        except TelegramErreur as e:
+            return self._envoyer(cid, "Fichier trop gros (5 Mo max)." if e.code == 413 else "Je n'ai pas pu récupérer le fichier.")
+        except Exception as e:
+            log("Lecture du CV :", type(e).__name__)
+            return self._envoyer(cid, "Je n'arrive pas à lire ce PDF. Essaie un autre export, ou touche Passer.")
+        if len(texte) < 100:
+            return self._envoyer(cid, "Ce PDF ne contient presque pas de texte (scan ?). Essaie un autre export, ou passe.")
+        self.db.maj_user(cid, cv_text=texte)
+        log(f"CV reçu pour {cid} ({len(texte)} caractères)")
+        if u["step"] == "cv":
+            self._fin_champ(cid, u["profile"], "cv")
+        else:
+            self._envoyer(cid, "CV enregistré ✅")
+
+    # ------------------------------------------------------------ boutons
+    def _bouton(self, cq):
+        msg = cq.get("message") or {}
+        cid = msg.get("chat", {}).get("id")
+        data = cq.get("data", "")
+        self.tg.repondre_bouton(cq["id"])
+        u = self.db.user(cid) if cid else None
+        if not u or not u["invited"]:
+            return
+        genre, _, val = data.partition(":")
+        p = u["profile"]
+        if genre == "edit" and val in ORDRE:
+            return self._demander(cid, val, suite=False)
+        if genre == "skip" and u["step"] == val:
+            if val == "salaire":
+                p["salaire"] = None
+            elif val in ("mots", "exclus"):
+                p[val] = []
+            return self._fin_champ(cid, p, val)
+        if genre == "rayon" and u["step"] == "rayon" and val.isdigit():
+            p["rayon"] = int(val)
+            return self._fin_champ(cid, p, "rayon")
+        if genre == "ville" and u["step"] == "ville_choix" and val.isdigit():
+            return self._choisir_ville(cid, int(val))
+        if genre == "ct" and u["step"] == "contrats":
+            choix = list(p.get("_choix") or [])
+            if val == "ok":
+                p["contrats"] = [c for c in CONTRATS if c in choix]
+                p.pop("_choix", None)
+                return self._fin_champ(cid, p, "contrats")
+            if val in CONTRATS:
+                choix.remove(val) if val in choix else choix.append(val)
+                p["_choix"] = choix
+                self.db.maj_user(cid, profile=p)
+                return self.tg.modifier(cid, msg["message_id"],
+                                        "Quels <b>contrats</b> ? Coche puis valide (rien de coché = tous).",
+                                        self._boutons_contrats(choix))
+        if genre == "del":
+            if val == "oui":
+                self.db.supprimer_user(cid)
+                log(f"Ami supprimé : {cid}")
+                return self.tg.modifier(cid, msg["message_id"], "Tout est effacé. Au revoir 👋")
+            return self.tg.modifier(cid, msg["message_id"], "Rien n'a été effacé.")
+
+    def _envoyer(self, cid, texte, boutons=None):
+        try:
+            return self.tg.envoyer(cid, texte, boutons)
+        except TelegramErreur as e:
+            if e.code == 403:
+                self.db.maj_user(cid, active=0)
+                log(f"{cid} a bloqué le bot : mis en pause")
+            else:
+                raise
