@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .journal import log
 from .texte import FREQUENCES, frequence
 
-MSG_STOP = ("Gustave a mis en pause tes offres du matin. "
+MSG_STOP = ("Gustave a mis en pause tes offres Radar. "
             "Tu peux les relancer quand tu veux avec /reprendre.")
 
 
