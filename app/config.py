@@ -40,6 +40,6 @@ def verifier_ou_quitter(secrets: Secrets, log) -> None:
     if not (secrets.ft_id and secrets.ft_secret):
         log("France Travail : identifiants absents, cette source sera ignorée.")
     if not (secrets.mistral or secrets.anthropic):
-        log("IA : aucune clé (Mistral ni Claude), tri par mots-clés uniquement.")
+        log("IA : la tour seule (pas de clé Mistral ni Claude) ; si elle ne répond pas, tri par mots-clés.")
     elif not secrets.anthropic:
         log("IA : clé Claude absente, pas de relais après Mistral.")
