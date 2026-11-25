@@ -95,7 +95,8 @@ class DB:
     def supprimer_user(self, chat_id):
         for t in ("users", "picks", "sent"):
             self.x(f"DELETE FROM {t} WHERE chat_id=?", (chat_id,))
-        self.x("DELETE FROM kv WHERE k=?", (f"premier:{chat_id}",))
+        for k in ("premier", "tri:fin", "stop_admin"):
+            self.x("DELETE FROM kv WHERE k=?", (f"{k}:{chat_id}",))
 
     def amis_actifs(self):
         out = []

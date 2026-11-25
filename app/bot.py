@@ -4,13 +4,13 @@ import re
 
 from .journal import log
 from .telegram import TelegramErreur
-from .texte import ANGLAIS, AUTRES_MAX, CONTRATS, NIVEAUX, echapper, liste_mots
+from .texte import ANGLAIS, AUTRES_MAX, CONTRATS, FREQUENCES, NIVEAUX, echapper, frequence, liste_mots
 
 RAYONS = [10, 20, 30, 50, 100]
 ESSAIS_MAX = 5
-ORDRE = ["metier", "autres", "ville", "rayon", "contrats", "niveau", "salaire", "mots", "exclus", "anglais"]
+ORDRE = ["metier", "autres", "ville", "rayon", "contrats", "niveau", "salaire", "mots", "exclus", "anglais", "frequence"]
 TEXTE_LIBRE = ("metier", "autres", "ville", "salaire", "mots", "exclus")
-A_BOUTONS = ("rayon", "contrats", "niveau", "anglais")
+A_BOUTONS = ("rayon", "contrats", "niveau", "anglais", "frequence")
 LIBELLES = {
     "metier": "Métier",
     "autres": "Autres noms",
@@ -22,6 +22,7 @@ LIBELLES = {
     "salaire": "Salaire min.",
     "mots": "Mots-clés",
     "exclus": "À éviter",
+    "frequence": "Rythme",
 }
 COMMANDES = [
     ("profil", "Voir ou modifier mon profil"),
@@ -55,6 +56,9 @@ def resume_profil(p: dict) -> str:
             return NIVEAUX.get(v or "", "peu importe")
         if champ == "anglais":
             return ANGLAIS.get(v or "", "—")
+        if champ == "frequence":
+            n = frequence(p)
+            return f"{n} fois par semaine ({FREQUENCES[n][1].lower()})" if n > 1 else "1 fois par semaine (le lundi)"
         return echapper(v) if v else "—"
     return "\n".join(f"<b>{LIBELLES[c]}</b> : {val(c)}" for c in ORDRE)
 
@@ -120,7 +124,7 @@ class Bot:
         if code_valide(propose, self.code):
             self.db.maj_user(cid, invited=1, tries=0)
             log(f"Nouvel ami invité : {cid}")
-            self._envoyer(cid, "Code bon ✅ Chaque matin de semaine vers 8 h, je t'enverrai les offres d'emploi "
+            self._envoyer(cid, "Code bon ✅ Le matin vers 8 h, au rythme que tu choisiras, je t'enverrai les offres d'emploi "
                                "qui collent le mieux à ton profil. Quelques questions pour le remplir :")
             self._demander(cid, "metier", suite=True)
         else:
@@ -148,13 +152,15 @@ class Bot:
             if not complet:
                 return self._demander(cid, ORDRE[0], suite=True)
             self.db.maj_user(cid, active=1)
-            return self._envoyer(cid, "C'est reparti : prochaines offres un matin de semaine vers 8 h.")
+            self.db.x("DELETE FROM kv WHERE k=?", (f"stop_admin:{cid}",))
+            return self._envoyer(cid, "C'est reparti : prochaines offres vers 8 h, "
+                                      + FREQUENCES[frequence(u["profile"])][1].lower() + ".")
         if cmd == "supprimer":
             return self._envoyer(cid, "Effacer ton profil et l'historique des offres ?",
                                  [[{"text": "Oui, tout effacer", "callback_data": "del:oui"},
                                    {"text": "Non", "callback_data": "del:non"}]])
         if cmd == "aide":
-            return self._envoyer(cid, "Chaque matin de semaine vers 8 h, je t'envoie de 3 à 5 nouvelles offres "
+            return self._envoyer(cid, "Le matin vers 8 h, au rythme choisi dans /profil, je t'envoie de 3 à 5 nouvelles offres "
                                       "(France Travail et LinkedIn) triées selon ton profil, avec la raison du choix. "
                                       "Si rien ne colle, juste un petit « Rien pour toi ce matin ».\n\n"
                                       "/profil voir ou modifier ton profil\n/stop arrêter\n/reprendre relancer\n"
@@ -213,6 +219,10 @@ class Bot:
                                "(compétences, outils, secteur, télétravail…)", passer)
         elif champ == "exclus":
             self._envoyer(cid, "Des mots à <b>éviter</b> ? (ex. « commercial, nuit »)", passer)
+        elif champ == "frequence":
+            self._envoyer(cid, "Dernière question : <b>combien de fois par semaine</b> veux-tu recevoir des offres ?\n"
+                               "Moins souvent = les offres des jours sautés sont regroupées.",
+                          [[{"text": f"{n} × — {t}", "callback_data": f"frq:{n}"}] for n, (_, t) in FREQUENCES.items()])
 
     def _boutons_contrats(self, choix):
         codes = list(CONTRATS)
@@ -293,7 +303,8 @@ class Bot:
         p = {k: v for k, v in u["profile"].items() if not k.startswith("_")}
         if premiere:
             self.db.maj_user(cid, profile=p, step=None, active=1)
-            intro = "Profil enregistré ✅ Premières offres demain matin vers 8 h, puis chaque matin de semaine."
+            intro = ("Profil enregistré ✅ Premières offres demain matin vers 8 h, puis "
+                     + FREQUENCES[frequence(p)][1].lower().replace("le lundi", "chaque lundi") + ".")
         else:
             self.db.maj_user(cid, profile=p, step=None)
             intro = "Profil mis à jour ✅" + ("" if u["active"] else " (envois en pause : /reprendre)")
@@ -327,6 +338,9 @@ class Bot:
         if genre == "ang" and u["step"] == "anglais" and val in ANGLAIS:
             p["anglais"] = val
             return self._fin_champ(cid, p, "anglais")
+        if genre == "frq" and u["step"] == "frequence" and val.isdigit() and int(val) in FREQUENCES:
+            p["frequence"] = int(val)
+            return self._fin_champ(cid, p, "frequence")
         if genre == "ville" and u["step"] == "ville_choix" and val.isdigit():
             return self._choisir_ville(cid, int(val))
         if genre == "ct" and u["step"] == "contrats":

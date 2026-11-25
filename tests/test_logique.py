@@ -279,7 +279,13 @@ class Conversation(unittest.TestCase):
         self.b.traiter(bouton(2, "skip:exclus"))
         self.b.traiter(msg(2, "courant"))  # texte au lieu d'un bouton : on redemande
         self.assertEqual(self.db.user(2)["step"], "anglais")
-        self.b.traiter(bouton(2, "ang:scolaire"))  # dernière question
+        self.b.traiter(bouton(2, "ang:scolaire"))
+        self.assertEqual(self.db.user(2)["step"], "frequence")
+        self.b.traiter(bouton(2, "frq:4"))  # valeur inconnue : ignorée
+        self.assertEqual(self.db.user(2)["step"], "frequence")
+        self.b.traiter(bouton(2, "frq:2"))  # dernière question
+        self.assertEqual(self.db.user(2)["profile"]["frequence"], 2)
+        self.assertIn("lundi et jeudi", self.tg.envois[-1][1])
         u = self.db.user(2)
         p = u["profile"]
         self.assertEqual(p["metier"], "Développeur web")
@@ -344,6 +350,69 @@ class Planning(unittest.TestCase):
         self.assertEqual(a_faire(mardi_tard, CFG, db), [])
         mardi_redemarrage = datetime(2026, 12, 1, 9, 0, tzinfo=PARIS)
         self.assertEqual(a_faire(mardi_redemarrage, CFG, db), ["collecte", "envoi"])
+
+    def test_rythme_par_ami(self):
+        db = DB(":memory:")
+        for cid, nom, f in ((7, "Ana", 5), (8, "Bob", 1)):
+            db.user_ou_nouveau(cid, nom)
+            db.maj_user(cid, invited=1, active=1, profile=dict(PROFIL, frequence=f))
+            db.set(f"premier:{cid}", "2026-11-20")  # déjà servis
+        t = Tournee(db, CFG, Secrets({}), linkedin=FauteSource([offre(title="Développeur web React", source_id="21", key="m1")]))
+        t.collecter("2026-11-25")  # mercredi : seulement Ana
+        tg = FauxTG()
+        t.envoyer(tg, "2026-11-25")
+        self.assertEqual([e[0] for e in tg.envois], [7])
+        t.li = FauteSource([offre(title="Développeur web Node", source_id="22", key="m2")])
+        t.collecter("2026-11-30")  # lundi : Bob reçoit aussi l'offre de mercredi, regroupée
+        tg = FauxTG()
+        t.envoyer(tg, "2026-11-30")
+        self.assertEqual(sorted(e[0] for e in tg.envois), [7, 8])
+        bob = [e[1] for e in tg.envois if e[0] == 8][0]
+        self.assertIn("2 offres", bob)
+
+    def test_api_abonnes(self):
+        from app import admin
+        db = DB(":memory:")
+        db.user_ou_nouveau(9, "Zoé")
+        db.maj_user(9, invited=1, active=1, profile=dict(PROFIL, frequence=3))
+        db.user_ou_nouveau(10, "")
+        db.maj_user(10, invited=1, active=1)
+        db.user_ou_nouveau(11, "Intrus")  # pas invité : jamais listé
+        liste = admin.abonnes(db)
+        self.assertEqual([(a["prenom"], a["parSemaine"], a["etat"]) for a in liste],
+                         [("Zoé", 3, "actif"), ("Sans prénom", 5, "inscription")])
+        self.assertNotIn("metier", json.dumps(liste))  # aucune info de profil
+        tg = FauxTG()
+        self.assertTrue(admin.arreter(db, tg, 9))
+        self.assertFalse(admin.arreter(db, tg, 11))
+        self.assertEqual(db.user(9)["active"], 0)
+        self.assertEqual(admin.abonnes(db)[0]["etat"], "arrete")
+        self.assertIn("/reprendre", tg.envois[-1][1])
+        b = botmod.Bot(FauxTG(), db, Secrets({"CODE_INVITATION": "x"}))
+        b.traiter(msg(9, "/reprendre"))
+        self.assertEqual(admin.abonnes(db)[0]["etat"], "actif")
+
+    def test_api_abonnes_http(self):
+        import urllib.error
+        import urllib.request
+        from app import admin
+        db = DB(":memory:")
+        db.user_ou_nouveau(9, "Zoé")
+        db.maj_user(9, invited=1, active=1, profile=PROFIL)
+        srv = admin.lancer(db, FauxTG(), "127.0.0.1", 0)
+        try:
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+            r = json.load(urllib.request.urlopen(base + "/abonnes"))
+            self.assertEqual(r["actifs"], 1)
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(urllib.request.Request(base + "/abonnes/9/stop", method="POST"))
+            self.assertEqual(e.exception.code, 403)
+            req = urllib.request.Request(base + "/abonnes/9/stop", method="POST", headers={"X-R2D2": "1"})
+            self.assertTrue(json.load(urllib.request.urlopen(req))["ok"])
+            self.assertEqual(db.user(9)["active"], 0)
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_nouvel_inscrit_le_week_end(self):
         db = DB(":memory:")

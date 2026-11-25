@@ -4,6 +4,7 @@ import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from . import admin
 from .bot import COMMANDES, Bot
 from .config import Secrets, charger_config, verifier_ou_quitter
 from .db import ouvrir
@@ -89,6 +90,7 @@ def main():
     bot.geo = chercher_communes
     arret = threading.Event()
     threading.Thread(target=planificateur, args=(tournee, tg, cfg, db, arret), daemon=True).start()
+    admin.lancer(db, tg)
 
     offset = int(db.get("telegram:offset", 0) or 0)
     while True:

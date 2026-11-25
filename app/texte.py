@@ -23,6 +23,23 @@ ANGLAIS = {
     "courant": "Courant",
     "bilingue": "Bilingue",
 }
+FREQUENCES = {  # envois par semaine -> jours (0 = lundi), texte
+    5: ([0, 1, 2, 3, 4], "Tous les jours de semaine"),
+    3: ([0, 2, 4], "Lundi, mercredi et vendredi"),
+    2: ([0, 3], "Lundi et jeudi"),
+    1: ([0], "Le lundi"),
+}
+
+
+def frequence(p: dict) -> int:
+    f = p.get("frequence")
+    return f if f in FREQUENCES else 5
+
+
+def jours_ami(p: dict) -> list:
+    return FREQUENCES[frequence(p)][0]
+
+
 AUTRES_MAX = 2  # intitulés en plus du métier (chacun coûte une recherche France Travail)
 
 MOTS_VIDES = {"de", "du", "des", "la", "le", "les", "et", "en", "a", "au", "aux", "un", "une", "pour", "d", "l",

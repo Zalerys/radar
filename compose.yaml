@@ -8,6 +8,8 @@ services:
       FRANCE_TRAVAIL_CLIENT_SECRET: "${FRANCE_TRAVAIL_CLIENT_SECRET}"
       MISTRAL_API_KEY: "${MISTRAL_API_KEY}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY}"
+    ports:
+      - "127.0.0.1:8796:8080"  # API abonnés pour le dashboard, seulement sur le Mac
     volumes:
       - donnees:/data
 

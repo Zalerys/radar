@@ -35,3 +35,11 @@ uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requi
 ```
 
 Données : volume Docker `donnees` (`/data/offres.sqlite`).
+
+## Rythme et abonnés
+
+Chaque ami choisit 1, 2, 3 ou 5 envois par semaine (dernière question, modifiable dans /profil) ; un envoi espacé regroupe les offres des jours sautés.
+
+API locale pour le dashboard (seulement sur le Mac, `127.0.0.1:8796`) :
+- `GET /abonnes` → `{actifs, abonnes:[{id, prenom, parSemaine, jours, etat, inscritLe, dernierEnvoi, offresRecues}]}` ; `etat` = actif | pause (par l'ami) | arrete (par Gustave) | inscription.
+- `POST /abonnes/<id>/stop` (en-tête `X-R2D2: 1`) → met l'ami en pause et le prévient ; il peut relancer avec /reprendre.

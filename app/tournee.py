@@ -1,11 +1,11 @@
 """Tournée de nuit (collecte + tri) et envoi du matin."""
 import time
-from datetime import datetime
+from datetime import date, datetime
 
 from .ia import NOMS, joignable, ordre
 from .journal import log
 from .score import classer
-from .texte import CONTRATS, echapper, intitules, norm, salaire_max_k
+from .texte import CONTRATS, echapper, intitules, jours_ami, norm, salaire_max_k
 
 FENETRE_MAX_S = 80 * 3600  # le lundi on rattrape le week-end, jamais plus de ~3 jours
 FENETRE_NOUVEAU_S = 7 * 24 * 3600  # première recherche d'un profil : la dernière semaine d'offres
@@ -93,9 +93,16 @@ class Tournee:
                 log("  La tour ne répond pas : on passe à la suite")
                 ordre_ia = ordre_ia[1:]
         log("  Tri par " + (" puis ".join(NOMS[n] for n, _ in ordre_ia) if ordre_ia else "mots-clés (aucune clé IA)"))
+        # seuls les amis dont c'est le jour (ou qui n'ont encore rien reçu) sont triés et recevront un message
+        jsem = date.fromisoformat(jour).weekday()
+        neufs = {n["chat_id"] for n in self.db.nouveaux()}
+        amis = [u for u in amis if u["chat_id"] in neufs or jsem in jours_ami(u["profile"])]
         for u in amis:
             ck = cle_recherche(u["profile"])
-            cands = self.db.candidats(u["chat_id"], ck, debut)
+            # depuis le dernier tri de cet ami : un envoi espacé regroupe les jours sautés
+            depuis = min(debut, float(self.db.get(f"tri:fin:{u['chat_id']}", 0) or 0) or debut - FENETRE_NOUVEAU_S)
+            self.db.set(f"tri:fin:{u['chat_id']}", debut)
+            cands = self.db.candidats(u["chat_id"], ck, depuis)
             if not cands:
                 self.db.poser_picks(u["chat_id"], jour, [])
                 log(f"  {u['first_name'] or u['chat_id']} : aucune nouvelle offre")
@@ -110,7 +117,7 @@ class Tournee:
                     if f and f["description"]:
                         o.update(description=f["description"], contract=f["contract"] or o["contract"])
                         self.db.enregistrer_offre(o, ck)
-                cands = self.db.candidats(u["chat_id"], ck, debut)
+                cands = self.db.candidats(u["chat_id"], ck, depuis)
             classes = classer(cands, u["profile"], ordre_ia, self.cfg, self.session)
             ia = any(x["ia"] for x in classes)
             seuil = self.cfg["seuil"] if ia else self.cfg["seuil_mots"]
