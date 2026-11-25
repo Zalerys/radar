@@ -100,7 +100,7 @@ class Score(unittest.TestCase):
 
     def test_repli_sans_cle(self):
         out = classer([offre(title="Développeur web React", key="a"), offre(title="Boulanger", key="b")],
-                      PROFIL, "", "", CFG)
+                      PROFIL, "", [], CFG)
         self.assertEqual(out[0]["key"], "a")
         self.assertFalse(out[0]["ia"])
 
@@ -119,10 +119,46 @@ class Score(unittest.TestCase):
 
         s = S()
         out = classer([offre(title="Développeur web React", key="a"), offre(title="Développeur web", key="b")],
-                      PROFIL, "", "cle", CFG, session=s)
+                      PROFIL, "", [("mistral", "cle")], CFG, session=s)
         self.assertEqual(out[0]["key"], "b")
         self.assertEqual(out[0]["why"], "Top")
         self.assertTrue(out[0]["ia"])
+
+    def test_bascule_mistral_claude(self):
+        from datetime import date
+        from app.ia import ordre
+        deux = Secrets({"MISTRAL_API_KEY": "m", "ANTHROPIC_API_KEY": "c"})
+        self.assertEqual([n for n, _ in ordre(deux, CFG["ia"], date(2026, 12, 20))], ["mistral", "claude"])
+        self.assertEqual([n for n, _ in ordre(deux, CFG["ia"], date(2026, 12, 21))], ["claude", "mistral"])
+        self.assertEqual(ordre(Secrets({"MISTRAL_API_KEY": "m"}), CFG["ia"], date(2027, 1, 5)), [("mistral", "m")])
+        self.assertEqual(ordre(Secrets({}), CFG["ia"]), [])
+
+    def test_mistral_refuse_claude_prend_le_relais(self):
+        class R:
+            def __init__(self, code, data=None):
+                self.status_code, self._d = code, data
+
+            def json(self):
+                return self._d
+
+        class S:
+            def __init__(self):
+                self.urls = []
+
+            def post(self, url, **k):
+                self.urls.append(url)
+                if "mistral" in url:
+                    return R(401)
+                self.entetes = k["headers"]
+                texte = 'Voici : {"offres":[{"id":"0","note":88,"pourquoi":"Colle bien"}]}'
+                return R(200, {"content": [{"type": "text", "text": texte}]})
+
+        s = S()
+        out = classer([offre(title="Développeur web", key="a")], PROFIL, "",
+                      [("mistral", "m"), ("claude", "c")], CFG, session=s)
+        self.assertEqual(len(s.urls), 2)
+        self.assertEqual(s.entetes["x-api-key"], "c")
+        self.assertEqual((out[0]["score"], out[0]["why"], out[0]["ia"]), (88, "Colle bien", True))
 
 
 class FauxTG:

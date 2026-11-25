@@ -21,6 +21,7 @@ class Secrets:
         self.ft_id = env.get("FRANCE_TRAVAIL_CLIENT_ID", "").strip()
         self.ft_secret = env.get("FRANCE_TRAVAIL_CLIENT_SECRET", "").strip()
         self.mistral = env.get("MISTRAL_API_KEY", "").strip()
+        self.anthropic = env.get("ANTHROPIC_API_KEY", "").strip()
 
     def manquants_bloquants(self) -> list:
         manque = []
@@ -38,5 +39,7 @@ def verifier_ou_quitter(secrets: Secrets, log) -> None:
         sys.exit(2)
     if not (secrets.ft_id and secrets.ft_secret):
         log("France Travail : identifiants absents, cette source sera ignorée.")
-    if not secrets.mistral:
-        log("Mistral : clé absente, tri par mots-clés uniquement.")
+    if not (secrets.mistral or secrets.anthropic):
+        log("IA : aucune clé (Mistral ni Claude), tri par mots-clés uniquement.")
+    elif not secrets.anthropic:
+        log("IA : clé Claude absente, pas de relais après Mistral.")

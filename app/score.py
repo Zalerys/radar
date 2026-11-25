@@ -1,4 +1,4 @@
-"""Adéquation offre / profil : filtre dur, score par mots-clés (repli) et note par Mistral.
+"""Adéquation offre / profil : filtre dur, score par mots-clés (repli) et note par l'IA (Mistral ou Claude).
 
 Inspiré de github.com/MadsLorentzen/ai-job-search : on élimine d'abord ce qui est
 incompatible, puis on note de 0 à 100 avec une raison courte.
@@ -6,8 +6,7 @@ incompatible, puis on note de 0 à 100 avec une raison courte.
 import json
 import re
 
-import requests
-
+from .ia import NOMS, demander
 from .journal import log
 from .texte import CONTRATS, detecter_contrat, mots, norm, salaire_max_k
 
@@ -138,9 +137,8 @@ def _profil_texte(p: dict, cv: str, cfg: dict) -> str:
     return "\n".join(lignes)
 
 
-def noter_mistral(offres: list, p: dict, cv: str, cle: str, cfg: dict, session=None) -> dict:
+def noter_ia(offres: list, p: dict, cv: str, fournisseur: str, cle: str, cfg: dict, session=None) -> dict:
     """{key: (note, pourquoi)} ; lève une exception si l'appel échoue."""
-    s = session or requests
     lot = []
     for i, o in enumerate(offres):
         lot.append({
@@ -152,22 +150,8 @@ def noter_mistral(offres: list, p: dict, cv: str, cle: str, cfg: dict, session=N
             "salaire": o.get("salary") or "non précisé",
             "description": re.sub(r"\s+", " ", o.get("description") or "")[: cfg["description_max_caracteres"]],
         })
-    corps = {
-        "model": cfg["modele"],
-        "temperature": 0.2,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": CONSIGNE},
-            {"role": "user", "content": "PROFIL\n" + _profil_texte(p, cv, cfg) +
-             "\n\nOFFRES\n" + json.dumps(lot, ensure_ascii=False)},
-        ],
-    }
-    r = s.post("https://api.mistral.ai/v1/chat/completions", json=corps, timeout=90,
-               headers={"Authorization": f"Bearer {cle}"})
-    if r.status_code != 200:
-        raise RuntimeError(f"Mistral HTTP {r.status_code}")
-    contenu = r.json()["choices"][0]["message"]["content"]
-    data = json.loads(contenu)
+    contenu = "PROFIL\n" + _profil_texte(p, cv, cfg) + "\n\nOFFRES\n" + json.dumps(lot, ensure_ascii=False)
+    data = demander(fournisseur, cle, CONSIGNE, contenu, cfg, session)
     out = {}
     for x in data.get("offres", []):
         try:
@@ -179,12 +163,14 @@ def noter_mistral(offres: list, p: dict, cv: str, cle: str, cfg: dict, session=N
             pourquoi = re.sub(r"\s+", " ", str(x.get("pourquoi") or "")).strip()[:160]
             out[offres[i]["key"]] = (max(0, min(100, note)), pourquoi)
     if not out:
-        raise RuntimeError("Mistral : réponse vide")
+        raise RuntimeError("réponse vide")
     return out
 
 
-def classer(offres: list, p: dict, cv: str, cle_mistral: str, cfg: dict, session=None) -> list:
-    """Renvoie la liste [{key, score, why}] triée, offres éliminées retirées."""
+def classer(offres: list, p: dict, cv: str, ia: list, cfg: dict, session=None) -> list:
+    """Renvoie la liste [{key, score, why, ia}] triée, offres éliminées retirées.
+
+    ia : [(fournisseur, clé)] à essayer dans l'ordre (voir ia.ordre) ; vide = mots-clés seuls."""
     restantes = []
     for o in offres:
         if eliminee(o, p) is None:
@@ -193,11 +179,14 @@ def classer(offres: list, p: dict, cv: str, cle_mistral: str, cfg: dict, session
     restantes.sort(key=lambda x: x["pre"], reverse=True)
     restantes = restantes[: cfg["candidats_par_ami"]]
     notes = {}
-    if cle_mistral and restantes:
+    for fournisseur, cle in (ia or []) if restantes else []:
         try:
-            notes = noter_mistral([x["o"] for x in restantes], p, cv, cle_mistral, cfg["mistral"], session)
+            notes = noter_ia([x["o"] for x in restantes], p, cv, fournisseur, cle, cfg["ia"], session)
+            break
         except Exception as e:
-            log("Note IA indisponible, repli sur les mots-clés :", type(e).__name__, str(e)[:120])
+            log(f"Note par {NOMS[fournisseur]} indisponible :", type(e).__name__, str(e)[:120])
+    if (ia and restantes) and not notes:
+        log("Repli sur le tri par mots-clés")
     out = []
     for x in restantes:
         k = x["o"]["key"]

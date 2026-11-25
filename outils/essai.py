@@ -30,9 +30,10 @@ ft = FranceTravail(secrets.ft_id, secrets.ft_secret, cfg["francetravail"]) if se
 t = Tournee(db, cfg, secrets, linkedin=LinkedIn(cfg["linkedin"]), francetravail=ft)
 t.collecter("essai")
 picks = db.picks(1, "essai")
+from app.ia import ordre  # noqa: E402
 from app.score import classer  # noqa: E402
 offres = db.q("SELECT * FROM offers")
-for x in classer(offres, profil, "", secrets.mistral, cfg):
+for x in classer(offres, profil, "", ordre(secrets, cfg["ia"]), cfg):
     o = db.offre(x["key"])
     print(x["score"], "IA" if x["ia"] else "mots", "|", o["title"], "|", o["company"], "|",
           o["contract"], "|", "desc" if o["description"] else "-", "|", x["why"])

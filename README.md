@@ -8,7 +8,8 @@ Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de tes
 - Profil guidé : métier, ville + rayon, contrats, salaire minimum, mots-clés, mots à éviter, CV PDF (texte seul gardé).
 - `/profil` modifier, `/stop` pause, `/reprendre`, `/supprimer` tout effacer, `/aide`.
 - 5 h 30 : collecte France Travail (API Offres d'emploi v2) + LinkedIn sans compte (requêtes espacées de 15 s),
-  dédoublonnage, filtre dur (contrat, mots à éviter, salaire), note 0-100 par Mistral (repli mots-clés sans clé).
+  dédoublonnage, filtre dur (contrat, mots à éviter, salaire), note 0-100 par l'IA : Mistral jusqu'au 20/12/2026 puis Claude
+  (date dans `config/config.json` → `ia.mistral_jusqu_au`), l'un relaie l'autre en cas d'échec, repli mots-clés sans clé.
 - 8 h : envoi des offres retenues ; une offre déjà envoyée ne revient jamais ; si rien ne colle, un court « Rien pour toi ce matin ».
 
 ## Secrets (panneau Secrets du dashboard)
@@ -18,7 +19,8 @@ Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de tes
 | `TELEGRAM_BOT_TOKEN` | oui | @BotFather → /newbot |
 | `CODE_INVITATION` | oui | au choix |
 | `FRANCE_TRAVAIL_CLIENT_ID` / `_SECRET` | non | francetravail.io, appli abonnée à « Offres d'emploi v2 » |
-| `MISTRAL_API_KEY` | non | console.mistral.ai → API Keys |
+| `MISTRAL_API_KEY` | non | console.mistral.ai → API Keys (utilisée jusqu'au 20/12/2026) |
+| `ANTHROPIC_API_KEY` | non | console.anthropic.com → API Keys (prend le relais ensuite, ou si Mistral échoue) |
 
 ## Réglages
 

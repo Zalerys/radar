@@ -2,6 +2,7 @@
 import time
 from datetime import datetime
 
+from .ia import NOMS, ordre
 from .journal import log
 from .score import classer
 from .texte import CONTRATS, echapper, norm, salaire_max_k
@@ -76,6 +77,8 @@ class Tournee:
 
         # tri par ami ; les fiches LinkedIn ne sont lues que pour les meilleures pistes
         budget_fiches = self.cfg["linkedin"]["fiches_max"] if self.li else 0
+        ordre_ia = ordre(self.secrets, self.cfg["ia"])
+        log("  Tri par " + (" puis ".join(NOMS[n] for n, _ in ordre_ia) if ordre_ia else "mots-clés (aucune clé IA)"))
         for u in amis:
             ck = cle_recherche(u["profile"])
             cands = self.db.candidats(u["chat_id"], ck, debut)
@@ -94,7 +97,7 @@ class Tournee:
                         o.update(description=f["description"], contract=f["contract"] or o["contract"])
                         self.db.enregistrer_offre(o, ck)
                 cands = self.db.candidats(u["chat_id"], ck, debut)
-            classes = classer(cands, u["profile"], u["cv_text"] or "", self.secrets.mistral, self.cfg, self.session)
+            classes = classer(cands, u["profile"], u["cv_text"] or "", ordre_ia, self.cfg, self.session)
             ia = any(x["ia"] for x in classes)
             seuil = self.cfg["seuil"] if ia else self.cfg["seuil_mots"]
             retenues = [x for x in classes if x["score"] >= seuil][: self.cfg["offres_par_envoi"]]

@@ -21,8 +21,10 @@
     "actif": true,
     "max_resultats": 150
   },
-  "mistral": {
-    "modele": "mistral-small-latest",
+  "ia": {
+    "mistral_jusqu_au": "2026-12-20",
+    "mistral": { "modele": "mistral-small-latest" },
+    "claude": { "modele": "claude-haiku-4-5" },
     "cv_max_caracteres": 3000,
     "description_max_caracteres": 900
   }
