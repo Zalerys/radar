@@ -1,6 +1,5 @@
 """Conversation Telegram : code d'invitation, questionnaire de profil, commandes."""
 import hmac
-import io
 import re
 
 from .journal import log
@@ -9,9 +8,9 @@ from .texte import ANGLAIS, AUTRES_MAX, CONTRATS, NIVEAUX, echapper, liste_mots
 
 RAYONS = [10, 20, 30, 50, 100]
 ESSAIS_MAX = 5
-ORDRE = ["metier", "autres", "ville", "rayon", "contrats", "niveau", "salaire", "mots", "exclus", "anglais", "cv"]
+ORDRE = ["metier", "autres", "ville", "rayon", "contrats", "niveau", "salaire", "mots", "exclus", "anglais"]
 TEXTE_LIBRE = ("metier", "autres", "ville", "salaire", "mots", "exclus")
-A_BOUTONS = ("rayon", "contrats", "niveau", "anglais", "cv")
+A_BOUTONS = ("rayon", "contrats", "niveau", "anglais")
 LIBELLES = {
     "metier": "Métier",
     "autres": "Autres noms",
@@ -23,7 +22,6 @@ LIBELLES = {
     "salaire": "Salaire min.",
     "mots": "Mots-clés",
     "exclus": "À éviter",
-    "cv": "CV",
 }
 COMMANDES = [
     ("profil", "Voir ou modifier mon profil"),
@@ -40,18 +38,7 @@ def code_valide(propose: str, attendu: str) -> bool:
     return bool(b) and hmac.compare_digest(a, b)
 
 
-def texte_cv(pdf: bytes, max_car=6000) -> str:
-    from pypdf import PdfReader
-    lecteur = PdfReader(io.BytesIO(pdf))
-    morceaux = []
-    for page in lecteur.pages[:4]:
-        morceaux.append(page.extract_text() or "")
-    t = re.sub(r"[ \t]+", " ", "\n".join(morceaux))
-    t = re.sub(r"\n\s*\n+", "\n", t).strip()
-    return t[:max_car]
-
-
-def resume_profil(p: dict, cv: bool) -> str:
+def resume_profil(p: dict) -> str:
     def val(champ):
         v = p.get(champ)
         if champ == "ville":
@@ -68,8 +55,6 @@ def resume_profil(p: dict, cv: bool) -> str:
             return NIVEAUX.get(v or "", "peu importe")
         if champ == "anglais":
             return ANGLAIS.get(v or "", "—")
-        if champ == "cv":
-            return "envoyé" if cv else "non"
         return echapper(v) if v else "—"
     return "\n".join(f"<b>{LIBELLES[c]}</b> : {val(c)}" for c in ORDRE)
 
@@ -110,8 +95,8 @@ class Bot:
             cmd = texte.split()[0][1:].split("@")[0].lower()
             return self._commande(u, cmd)
 
-        if "document" in m:
-            return self._document(u, m["document"])
+        if not texte and any(k in m for k in ("document", "photo", "voice", "audio", "video", "sticker")):
+            return self._envoyer(cid, "Je ne lis que les messages texte et les boutons 🙂")
 
         etape = u["step"] or ""
         if etape.startswith("ville_choix"):
@@ -165,7 +150,7 @@ class Bot:
             self.db.maj_user(cid, active=1)
             return self._envoyer(cid, "C'est reparti : prochaines offres un matin de semaine vers 8 h.")
         if cmd == "supprimer":
-            return self._envoyer(cid, "Effacer ton profil, ton CV et l'historique des offres ?",
+            return self._envoyer(cid, "Effacer ton profil et l'historique des offres ?",
                                  [[{"text": "Oui, tout effacer", "callback_data": "del:oui"},
                                    {"text": "Non", "callback_data": "del:non"}]])
         if cmd == "aide":
@@ -187,7 +172,7 @@ class Bot:
                 ligne = []
         if ligne:
             boutons.append(ligne)
-        self._envoyer(u["chat_id"], f"<b>Ton profil</b> ({etat})\n\n{resume_profil(p, bool(u['cv_text']))}\n\n"
+        self._envoyer(u["chat_id"], f"<b>Ton profil</b> ({etat})\n\n{resume_profil(p)}\n\n"
                                     "Touche un champ pour le modifier.", boutons)
 
     # ------------------------------------------------------------ questions
@@ -228,9 +213,6 @@ class Bot:
                                "(compétences, outils, secteur, télétravail…)", passer)
         elif champ == "exclus":
             self._envoyer(cid, "Des mots à <b>éviter</b> ? (ex. « commercial, nuit »)", passer)
-        elif champ == "cv":
-            self._envoyer(cid, "Tu peux m'envoyer ton <b>CV en PDF</b> pour un tri plus fin. "
-                               "J'en garde seulement le texte.", passer)
 
     def _boutons_contrats(self, choix):
         codes = list(CONTRATS)
@@ -315,32 +297,7 @@ class Bot:
         else:
             self.db.maj_user(cid, profile=p, step=None)
             intro = "Profil mis à jour ✅" + ("" if u["active"] else " (envois en pause : /reprendre)")
-        u = self.db.user(cid)
-        self._envoyer(cid, f"{intro}\n\n{resume_profil(p, bool(u['cv_text']))}\n\n/profil pour modifier, /stop pour arrêter.")
-
-    def _document(self, u, doc):
-        cid = u["chat_id"]
-        if u["step"] not in ("cv", None) and u["step"]:
-            return self._envoyer(cid, "Réponds d'abord à la question en cours, ou envoie le CV après via /profil.")
-        nom = (doc.get("file_name") or "").lower()
-        if doc.get("mime_type") != "application/pdf" and not nom.endswith(".pdf"):
-            return self._envoyer(cid, "J'accepte seulement un CV en PDF.")
-        try:
-            contenu = self.tg.telecharger(doc["file_id"])
-            texte = texte_cv(contenu)
-        except TelegramErreur as e:
-            return self._envoyer(cid, "Fichier trop gros (5 Mo max)." if e.code == 413 else "Je n'ai pas pu récupérer le fichier.")
-        except Exception as e:
-            log("Lecture du CV :", type(e).__name__)
-            return self._envoyer(cid, "Je n'arrive pas à lire ce PDF. Essaie un autre export, ou touche Passer.")
-        if len(texte) < 100:
-            return self._envoyer(cid, "Ce PDF ne contient presque pas de texte (scan ?). Essaie un autre export, ou passe.")
-        self.db.maj_user(cid, cv_text=texte)
-        log(f"CV reçu pour {cid} ({len(texte)} caractères)")
-        if u["step"] == "cv":
-            self._fin_champ(cid, u["profile"], "cv")
-        else:
-            self._envoyer(cid, "CV enregistré ✅")
+        self._envoyer(cid, f"{intro}\n\n{resume_profil(p)}\n\n/profil pour modifier, /stop pour arrêter.")
 
     # ------------------------------------------------------------ boutons
     def _bouton(self, cq):

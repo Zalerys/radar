@@ -15,7 +15,6 @@ CREATE TABLE IF NOT EXISTS users (
   tries INTEGER NOT NULL DEFAULT 0,
   step TEXT,
   profile TEXT NOT NULL DEFAULT '{}',
-  cv_text TEXT,
   active INTEGER NOT NULL DEFAULT 0,
   created_at REAL,
   updated_at REAL

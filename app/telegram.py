@@ -15,7 +15,6 @@ class TelegramErreur(Exception):
 class Telegram:
     def __init__(self, jeton: str, session=None):
         self._base = f"https://api.telegram.org/bot{jeton}"
-        self._fichiers = f"https://api.telegram.org/file/bot{jeton}"
         self.s = session or requests.Session()
 
     def appel(self, methode, _delai=30, **params):
@@ -62,14 +61,6 @@ class Telegram:
             self.appel("answerCallbackQuery", callback_query_id=callback_id, text=texte)
         except TelegramErreur:
             pass
-
-    def telecharger(self, file_id, max_octets=5_000_000) -> bytes:
-        info = self.appel("getFile", file_id=file_id)
-        if info.get("file_size", 0) > max_octets:
-            raise TelegramErreur(413, "fichier trop gros")
-        r = self.s.get(f"{self._fichiers}/{info['file_path']}", timeout=60)
-        r.raise_for_status()
-        return r.content
 
     def commandes(self, liste):
         self.appel("setMyCommands", commands=[{"command": c, "description": d} for c, d in liste])

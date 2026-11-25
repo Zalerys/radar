@@ -136,7 +136,7 @@ class Score(unittest.TestCase):
 
     def test_repli_sans_cle(self):
         out = classer([offre(title="Développeur web React", key="a"), offre(title="Boulanger", key="b")],
-                      PROFIL, "", [], CFG)
+                      PROFIL, [], CFG)
         self.assertEqual(out[0]["key"], "a")
         self.assertFalse(out[0]["ia"])
 
@@ -155,7 +155,7 @@ class Score(unittest.TestCase):
 
         s = S()
         out = classer([offre(title="Développeur web React", key="a"), offre(title="Développeur web", key="b")],
-                      PROFIL, "", [("mistral", "cle")], CFG, session=s)
+                      PROFIL, [("mistral", "cle")], CFG, session=s)
         self.assertEqual(out[0]["key"], "b")
         self.assertEqual(out[0]["why"], "Top")
         self.assertTrue(out[0]["ia"])
@@ -186,7 +186,7 @@ class Score(unittest.TestCase):
 
         s = S()
         cfg = {**CFG, "ia": {**CFG["ia"], "local": {**CFG["ia"]["local"], "url": URL_TOUR}}}
-        out = classer([offre(title="Développeur web", key="a")], PROFIL, "", [("local", URL_TOUR)], cfg, session=s)
+        out = classer([offre(title="Développeur web", key="a")], PROFIL, [("local", URL_TOUR)], cfg, session=s)
         self.assertTrue(s.url.endswith("/api/chat"))
         self.assertEqual(s.corps["model"], "mistral-small:24b")
         self.assertEqual((out[0]["score"], out[0]["ia"]), (77, True))
@@ -212,7 +212,7 @@ class Score(unittest.TestCase):
                 return R(200, {"content": [{"type": "text", "text": texte}]})
 
         s = S()
-        out = classer([offre(title="Développeur web", key="a")], PROFIL, "",
+        out = classer([offre(title="Développeur web", key="a")], PROFIL,
                       [("mistral", "m"), ("claude", "c")], CFG, session=s)
         self.assertEqual(len(s.urls), 2)
         self.assertEqual(s.entetes["x-api-key"], "c")
@@ -232,9 +232,6 @@ class FauxTG:
 
     def repondre_bouton(self, *a):
         pass
-
-    def telecharger(self, fid):
-        raise AssertionError
 
 
 def msg(cid, texte):
@@ -264,6 +261,10 @@ class Conversation(unittest.TestCase):
     def test_parcours_complet(self):
         self.b.traiter(msg(2, "/start SOLEIL42"))
         self.b.traiter(msg(2, "Développeur web"))
+        pdf = {"message": {"chat": {"id": 2, "type": "private"}, "document": {"file_id": "x", "file_name": "cv.pdf"}}}
+        self.b.traiter(pdf)  # un fichier n'est pas une réponse : la question reste posée
+        self.assertIn("messages texte", self.tg.envois[-1][1])
+        self.assertEqual(self.db.user(2)["step"], "autres")
         self.b.traiter(msg(2, "Intégrateur web, développeur front, dev fullstack"))
         self.b.traiter(msg(2, "lyon"))
         self.b.traiter(bouton(2, "rayon:30"))
@@ -277,8 +278,7 @@ class Conversation(unittest.TestCase):
         self.b.traiter(bouton(2, "skip:exclus"))
         self.b.traiter(msg(2, "courant"))  # texte au lieu d'un bouton : on redemande
         self.assertEqual(self.db.user(2)["step"], "anglais")
-        self.b.traiter(bouton(2, "ang:scolaire"))
-        self.b.traiter(bouton(2, "skip:cv"))
+        self.b.traiter(bouton(2, "ang:scolaire"))  # dernière question
         u = self.db.user(2)
         p = u["profile"]
         self.assertEqual(p["metier"], "Développeur web")

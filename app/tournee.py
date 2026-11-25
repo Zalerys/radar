@@ -95,7 +95,7 @@ class Tournee:
                 continue
             sans_desc = [o for o in cands if o["source"] == "linkedin" and not o["description"]]
             if sans_desc and budget_fiches > 0:
-                pre = classer(sans_desc, u["profile"], u["cv_text"] or "", "", self.cfg)
+                pre = classer(sans_desc, u["profile"], [], self.cfg)
                 for x in pre[: min(budget_fiches, 5)]:
                     o = self.db.offre(x["key"])
                     f = self.li.fiche(o["source_id"])
@@ -104,7 +104,7 @@ class Tournee:
                         o.update(description=f["description"], contract=f["contract"] or o["contract"])
                         self.db.enregistrer_offre(o, ck)
                 cands = self.db.candidats(u["chat_id"], ck, debut)
-            classes = classer(cands, u["profile"], u["cv_text"] or "", ordre_ia, self.cfg, self.session)
+            classes = classer(cands, u["profile"], ordre_ia, self.cfg, self.session)
             ia = any(x["ia"] for x in classes)
             seuil = self.cfg["seuil"] if ia else self.cfg["seuil_mots"]
             retenues = [x for x in classes if x["score"] >= seuil][: self.cfg["offres_par_envoi"]]
