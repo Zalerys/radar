@@ -5,7 +5,7 @@ offres d'emploi qui collent le mieux à leur profil, chacune avec une ligne « p
 Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de test des sources : docs/.
 
 - Inscription réservée : `/start` puis le code d'invitation (ou lien `https://t.me/NOM_DU_BOT?start=CODE`).
-- Profil guidé dans Telegram : métier + 2 autres intitulés, ville + rayon, contrats, niveau d'expérience, salaire minimum, mots-clés, mots à éviter, niveau d'anglais, autres langues parlées (espagnol, allemand… avec le niveau).
+- Profil guidé dans Telegram : métier + 5 autres intitulés, ville + rayon, contrats, niveau d'expérience, salaire minimum, mots-clés, mots à éviter, niveau d'anglais, autres langues parlées (espagnol, allemand… avec le niveau).
 - `/profil` modifier, `/stop` pause, `/reprendre`, `/supprimer` tout effacer, `/aide`.
 - 7 h 15 : collecte France Travail (API Offres d'emploi v2) + LinkedIn sans compte (requêtes espacées de 15 s),
   dédoublonnage, filtre dur (contrat, mots à éviter, salaire), note 0-100 par l'IA : modèle local de la tour (Ollama) d'abord, puis Mistral jusqu'au 20/12/2026 puis Claude

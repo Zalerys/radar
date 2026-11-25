@@ -101,7 +101,7 @@ def jours_ami(p: dict) -> list:
     return FREQUENCES[frequence(p)][0]
 
 
-AUTRES_MAX = 2  # intitulés en plus du métier (chacun coûte une recherche France Travail)
+AUTRES_MAX = 5  # intitulés en plus du métier (chacun coûte une recherche France Travail)
 
 MOTS_VIDES = {"de", "du", "des", "la", "le", "les", "et", "en", "a", "au", "aux", "un", "une", "pour", "d", "l",
               "h", "f", "hf", "fh", "x", "cdi", "cdd", "the", "and", "of"}

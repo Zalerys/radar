@@ -109,8 +109,8 @@ class Score(unittest.TestCase):
         avec = score_mots(offre(title="Intégrateur web H/F", description="HTML, CSS, React"), p)
         self.assertGreater(avec[0], sans[0])
         self.assertIn("Intégrateur web", avec[1])
-        self.assertEqual(intitules(dict(PROFIL, autres=["développeur WEB", "Dev front", "trop"])),
-                         [PROFIL["metier"], "Dev front"])  # doublon du métier écarté, 2 autres au plus
+        self.assertEqual(intitules(dict(PROFIL, autres=["développeur WEB", "Dev front", "b", "c", "d", "e", "trop"])),
+                         [PROFIL["metier"], "Dev front", "b", "c", "d", "e"])  # doublon du métier écarté, 5 au plus
 
     def test_niveau(self):
         deb = dict(PROFIL, niveau="debutant")
@@ -315,7 +315,7 @@ class Conversation(unittest.TestCase):
         u = self.db.user(2)
         p = u["profile"]
         self.assertEqual(p["metier"], "Développeur web")
-        self.assertEqual(p["autres"], ["Intégrateur web", "développeur front"])  # 2 au plus
+        self.assertEqual(p["autres"], ["Intégrateur web", "développeur front", "dev fullstack"])
         self.assertEqual(p["niveau"], "debutant")
         self.assertEqual(p["anglais"], "scolaire")
         self.assertEqual(p["langues"], {"espagnol": "courant", "allemand": "scolaire"})
