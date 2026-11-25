@@ -1,6 +1,6 @@
 # Offres du matin
 
-Bot Telegram dédié qui envoie aux amis de Gustave, du lundi au vendredi vers 8 h, les 3 à 5 nouvelles
+Bot Telegram dédié qui envoie aux amis de Gustave, du lundi au vendredi vers 8 h (et dès le lendemain de l'inscription, même le week-end), les 3 à 5 nouvelles
 offres d'emploi qui collent le mieux à leur profil, chacune avec une ligne « pourquoi ».
 Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de test des sources : docs/.
 

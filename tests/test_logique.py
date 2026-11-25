@@ -1,5 +1,6 @@
 import json
 import sys
+import time
 import unittest
 from datetime import datetime
 from pathlib import Path
@@ -16,7 +17,7 @@ from app.score import classer, ecart_anglais, ecart_niveau, eliminee, score_mots
 from app.sources.francetravail import convertir  # noqa: E402
 from app.sources.linkedin import analyser_fiche, analyser_recherche  # noqa: E402
 from app.texte import cle_offre, detecter_contrat, intitules, salaire_max_k  # noqa: E402
-from app.tournee import Tournee, fusionner, message  # noqa: E402
+from app.tournee import Tournee, cle_recherche, fusionner, message  # noqa: E402
 
 FIX = RACINE / "tests" / "fixtures"
 CFG = charger_config()
@@ -343,6 +344,27 @@ class Planning(unittest.TestCase):
         self.assertEqual(a_faire(mardi_tard, CFG, db), [])
         mardi_redemarrage = datetime(2026, 12, 1, 9, 0, tzinfo=PARIS)
         self.assertEqual(a_faire(mardi_redemarrage, CFG, db), ["collecte", "envoi"])
+
+    def test_nouvel_inscrit_le_week_end(self):
+        db = DB(":memory:")
+        db.user_ou_nouveau(5, "Léa")
+        db.maj_user(5, invited=1, active=1, profile=PROFIL)
+        db.user_ou_nouveau(6, "Tom")
+        db.maj_user(6, invited=1, active=1, profile=dict(PROFIL, metier="Comptable"))
+        db.set("premier:6", "2026-11-27")  # Tom reçoit déjà ses offres
+        samedi = datetime(2026, 11, 28, 7, 20, tzinfo=PARIS)
+        self.assertEqual(a_faire(samedi, CFG, db), ["collecte"])  # Léa vient de s'inscrire
+        li = FauteSource([offre(title="Développeur web React", source_id="11", key="k1")])
+        t = Tournee(db, CFG, Secrets({}), linkedin=li)
+        self.assertEqual(t.fenetre_s(time.time(), cle_recherche(PROFIL)), 7 * 24 * 3600)
+        t.collecter("2026-11-28", seulement_nouveaux=True)
+        tg = FauxTG()
+        t.envoyer(tg, "2026-11-28")
+        self.assertEqual([e[0] for e in tg.envois], [5])  # seulement Léa, pas Tom
+        self.assertEqual(db.nouveaux(), [])
+        db.set("envoi:jour", "")
+        self.assertEqual(a_faire(samedi.replace(day=29), CFG, db), [])  # dimanche : plus personne de nouveau
+        self.assertLess(t.fenetre_s(time.time(), cle_recherche(PROFIL)), 7 * 24 * 3600)
 
     def test_tournee_sans_doublon(self):
         db = DB(":memory:")

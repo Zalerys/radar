@@ -22,8 +22,8 @@ def _heure(texte):
 
 def a_faire(maintenant: datetime, cfg: dict, db) -> list:
     """Tâches dues à cet instant : ['collecte'], ['envoi'], les deux ou aucune."""
-    if maintenant.weekday() not in cfg["jours_envoi"]:
-        return []
+    if maintenant.weekday() not in cfg["jours_envoi"] and not db.nouveaux():
+        return []  # week-end : on ne tourne que pour un nouvel inscrit (premières offres dès le lendemain)
     jour = maintenant.strftime("%Y-%m-%d")
     hc, mc = _heure(cfg["heure_collecte"])
     he, me = _heure(cfg["heure_envoi"])
@@ -49,7 +49,7 @@ def planificateur(tournee, tg, cfg, db, arret):
             taches = a_faire(maintenant, cfg, db)
             if "collecte" in taches:
                 tournee.li = LinkedIn(cfg["linkedin"]) if cfg["linkedin"]["actif"] else None
-                tournee.collecter(jour)
+                tournee.collecter(jour, seulement_nouveaux=maintenant.weekday() not in cfg["jours_envoi"])
             if "envoi" in taches and db.get("collecte:jour") == jour:
                 tournee.envoyer(tg, jour)
         except Exception as e:

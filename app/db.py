@@ -95,12 +95,18 @@ class DB:
     def supprimer_user(self, chat_id):
         for t in ("users", "picks", "sent"):
             self.x(f"DELETE FROM {t} WHERE chat_id=?", (chat_id,))
+        self.x("DELETE FROM kv WHERE k=?", (f"premier:{chat_id}",))
 
     def amis_actifs(self):
         out = []
         for u in self.q("SELECT chat_id FROM users WHERE active=1 AND invited=1"):
             out.append(self.user(u["chat_id"]))
         return out
+
+    def nouveaux(self):
+        """Amis au profil complet qui n'ont encore reçu aucun message du matin."""
+        return [u for u in self.amis_actifs()
+                if u["profile"].get("metier") and u["profile"].get("ville") and self.get(f"premier:{u['chat_id']}") is None]
 
     # --- offres ---
     def enregistrer_offre(self, o: dict, search_key: str):
@@ -131,7 +137,7 @@ class DB:
     def candidats(self, chat_id, search_key, depuis):
         return self.q(
             "SELECT o.* FROM offers o JOIN offer_search s ON s.key=o.key"
-            " WHERE s.search_key=? AND o.fetched_at>=?"
+            " WHERE s.search_key=? AND s.seen_at>=?"
             " AND o.key NOT IN (SELECT key FROM sent WHERE chat_id=?)",
             (search_key, depuis, chat_id))
 

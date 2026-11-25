@@ -293,7 +293,7 @@ class Bot:
         p = {k: v for k, v in u["profile"].items() if not k.startswith("_")}
         if premiere:
             self.db.maj_user(cid, profile=p, step=None, active=1)
-            intro = "Profil enregistré ✅ Premières offres un prochain matin de semaine vers 8 h."
+            intro = "Profil enregistré ✅ Premières offres demain matin vers 8 h, puis chaque matin de semaine."
         else:
             self.db.maj_user(cid, profile=p, step=None)
             intro = "Profil mis à jour ✅" + ("" if u["active"] else " (envois en pause : /reprendre)")

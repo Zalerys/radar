@@ -8,6 +8,7 @@ from .score import classer
 from .texte import CONTRATS, echapper, intitules, norm, salaire_max_k
 
 FENETRE_MAX_S = 80 * 3600  # le lundi on rattrape le week-end, jamais plus de ~3 jours
+FENETRE_NOUVEAU_S = 7 * 24 * 3600  # première recherche d'un profil : la dernière semaine d'offres
 
 
 def cle_recherche(p: dict) -> str:
@@ -39,27 +40,32 @@ class Tournee:
         self.ft = francetravail
         self.session = session
 
-    def fenetre_s(self, maintenant):
-        dernier = float(self.db.get("collecte:fin", 0) or 0)
+    def fenetre_s(self, maintenant, ck):
+        """Depuis la dernière collecte de cette recherche ; 7 jours pour une recherche nouvelle (nouvel ami
+        ou profil modifié), pour que le premier message ne soit pas vide."""
+        dernier = float(self.db.get(f"collecte:fin:{ck}", 0) or 0)
         if not dernier:
-            return 24 * 3600
+            return FENETRE_NOUVEAU_S
         return int(min(FENETRE_MAX_S, max(6 * 3600, maintenant - dernier + 1800)))
 
-    def collecter(self, jour: str):
+    def collecter(self, jour: str, seulement_nouveaux=False):
         debut = time.time()
-        amis = [u for u in self.db.amis_actifs() if u["profile"].get("metier") and u["profile"].get("ville")]
+        source = self.db.nouveaux() if seulement_nouveaux else self.db.amis_actifs()
+        amis = [u for u in source if u["profile"].get("metier") and u["profile"].get("ville")]
         if not amis:
             log("Collecte : aucun ami actif")
             self.db.set("collecte:jour", jour)
             self.db.set("collecte:fin", time.time())
             return
-        fenetre = self.fenetre_s(debut)
         recherches = {}
         for u in amis:
             recherches.setdefault(cle_recherche(u["profile"]), u["profile"])
-        log(f"Collecte {jour} : {len(amis)} ami(s), {len(recherches)} recherche(s), fenêtre {fenetre // 3600} h")
+        log(f"Collecte {jour} : {len(amis)} ami(s){' nouveau(x)' if seulement_nouveaux else ''}, "
+            f"{len(recherches)} recherche(s)")
 
         for ck, p in recherches.items():
+            fenetre = self.fenetre_s(debut, ck)
+            log(f"  Recherche sur {fenetre // 3600} h")
             lot = []
             for nom in intitules(p):  # une recherche par intitulé (métier + autres noms)
                 q = {**p, "metier": nom}
@@ -76,6 +82,7 @@ class Tournee:
                     lot += r
             for o in fusionner(lot):
                 self.db.enregistrer_offre(o, ck)
+            self.db.set(f"collecte:fin:{ck}", debut)
 
         # tri par ami ; les fiches LinkedIn ne sont lues que pour les meilleures pistes
         budget_fiches = self.cfg["linkedin"]["fiches_max"] if self.li else 0
@@ -138,6 +145,7 @@ class Tournee:
                 continue
             for o in picks:
                 self.db.marquer_envoyee(u["chat_id"], o["key"])
+            self.db.set(f"premier:{u['chat_id']}", jour)
             total += 1
         self.db.set("envoi:jour", jour)
         log(f"Envoi {jour} : {total} message(s)")
