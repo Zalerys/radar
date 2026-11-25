@@ -45,7 +45,25 @@ def eliminee(o: dict, p: dict):
     smax = salaire_max_k(o.get("salary"))
     if smin and smax and smax < smin * 0.9:
         return f"salaire {smax} k€"
+    km = o.get("km")  # posé par la tournée (geo.Lieux) ; None = lieu inconnu ou vague, l'offre reste
+    if km is not None and km > rayon_max(p):
+        return f"à {km} km"
     return None
+
+
+MARGE_KM = 5  # distances prises de centre de commune à centre de commune (Paris fait ~10 km de large)
+
+
+def rayon_max(p: dict) -> int:
+    return int(p.get("rayon") or 20) + MARGE_KM
+
+
+def positif(phrase: str) -> str:
+    """Garde ce qui colle : « Le métier est bon mais le contrat n'est pas précisé » -> « Le métier est bon »."""
+    morceaux = re.split(r",?\s+(?:mais|cependant|toutefois|même si|bien que|sauf que)\s+", phrase or "",
+                        maxsplit=1, flags=re.I)
+    t = morceaux[0].strip(" ,;.")
+    return t + "." if len(morceaux) > 1 and len(t) >= 12 else (phrase or "").strip()
 
 
 def _present(terme: str, texte_norm: str) -> bool:
@@ -216,7 +234,11 @@ def score_mots(o: dict, p: dict):
 
 
 CONSIGNE = """Tu aides un ami à trouver un emploi. Pour chaque offre, donne une note d'adéquation de 0 à 100 avec son profil
-et une seule phrase courte en français (moins de 110 caractères), tutoyée, qui dit pourquoi elle colle (ou ne colle pas).
+et une seule phrase courte en français (moins de 110 caractères), tutoyée, qui dit ce qui colle avec son profil.
+La phrase est lue par l'ami : formule-la en positif et concrète (ex. « Médiation culturelle dans un musée parisien,
+en CDI, avec de l'animation d'ateliers »), sans « mais », sans parler de ce qui manque ou n'est pas précisé.
+Le lieu est déjà vérifié : toutes les offres sont dans son rayon (distance donnée quand elle est connue), ne baisse
+pas la note pour le lieu.
 Barème : 85-100 = presque parfaite (métier, niveau, lieu, contrat, compétences) ; 65-84 = bonne piste ;
 40-64 = partielle ; moins de 40 = hors sujet (autre métier, autre niveau, contrat ou mot à éviter).
 Sois exigeant : le métier visé (ou l'un des autres intitulés donnés) compte le plus, puis le niveau d'expérience
@@ -252,7 +274,7 @@ def noter_ia(offres: list, p: dict, fournisseur: str, cle: str, cfg: dict, sessi
             "id": str(i),
             "titre": o.get("title"),
             "entreprise": o.get("company"),
-            "lieu": o.get("location"),
+            "lieu": (f"{o.get('location')} (à {o['km']} km)" if o.get("km") is not None else o.get("location")),
             "contrat": CONTRATS.get(contrat_offre(o), "non précisé"),
             "salaire": o.get("salary") or "non précisé",
             "description": re.sub(r"\s+", " ", o.get("description") or "")[: cfg["description_max_caracteres"]],
@@ -267,7 +289,7 @@ def noter_ia(offres: list, p: dict, fournisseur: str, cle: str, cfg: dict, sessi
         except (TypeError, ValueError):
             continue
         if 0 <= i < len(offres):
-            pourquoi = re.sub(r"\s+", " ", str(x.get("pourquoi") or "")).strip()[:160]
+            pourquoi = positif(re.sub(r"\s+", " ", str(x.get("pourquoi") or "")).strip())[:160]
             out[offres[i]["key"]] = (max(0, min(100, note)), pourquoi)
     if not out:
         raise RuntimeError("réponse vide")

@@ -8,7 +8,7 @@ from . import admin
 from .bot import COMMANDES, Bot
 from .config import Secrets, charger_config, verifier_ou_quitter
 from .db import ouvrir
-from .geo import chercher_communes
+from .geo import Lieux, chercher_communes
 from .journal import log
 from .sources.francetravail import FranceTravail
 from .sources.francetravail_site import FranceTravailSite
@@ -99,7 +99,7 @@ def main():
             log("France Travail : identifiants acceptés")
         except Exception as e:
             log("France Travail : identifiants refusés —", e)
-    tournee = Tournee(db, cfg, secrets, francetravail=ft)
+    tournee = Tournee(db, cfg, secrets, francetravail=ft, lieux=Lieux(db))
 
     bot = Bot(tg, db, secrets)
     bot.geo = chercher_communes

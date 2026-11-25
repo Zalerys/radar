@@ -13,7 +13,8 @@ from app import bot as botmod  # noqa: E402
 from app.config import Secrets, charger_config  # noqa: E402
 from app.db import DB  # noqa: E402
 from app.main import a_faire  # noqa: E402
-from app.score import (classer, ecart_anglais, ecart_langues, ecart_niveau, eliminee, langues_exigees,  # noqa: E402
+from app.geo import analyser_lieu  # noqa: E402
+from app.score import (classer, ecart_anglais, ecart_langues, ecart_niveau, eliminee, langues_exigees, positif,  # noqa: E402
                        score_mots)
 from app.texte import lire_langues  # noqa: E402
 from app.sources.francetravail import convertir  # noqa: E402
@@ -621,6 +622,44 @@ class Planning(unittest.TestCase):
         tg = FauxTG()
         t.envoyer(tg, "2026-11-30")
         self.assertIn("(HelloWork)", tg.envois[0][1])
+
+    def test_lieux_analyses(self):
+        self.assertEqual(analyser_lieu("93000 Bobigny"), ("Bobigny", "93000", ""))
+        self.assertEqual(analyser_lieu("Paris 20e - 75"), ("Paris", "", "75"))
+        self.assertEqual(analyser_lieu("92 - ISSY LES MOULINEAUX"), ("ISSY LES MOULINEAUX", "", "92"))
+        self.assertEqual(analyser_lieu("Montrouge (92)"), ("Montrouge", "", "92"))
+        self.assertEqual(analyser_lieu("75 - Paris 4e Arrondissement"), ("Paris", "", "75"))
+        self.assertEqual(analyser_lieu("75002 Paris 2e"), ("Paris", "75002", ""))
+        self.assertEqual(analyser_lieu("Neuilly-sur-Seine, Île-de-France, France")[0], "Neuilly-sur-Seine")
+        for vague in ("France", "Île-de-France", "Île-de-France, France", "Paris et périphérie", ""):
+            self.assertIsNone(analyser_lieu(vague), vague)
+
+    def test_hors_rayon_ecarte(self):
+        p = {**PROFIL, "rayon": 10}
+        self.assertIsNone(eliminee(offre(contract="CDI", km=14), p))  # marge de 5 km
+        self.assertEqual(eliminee(offre(contract="CDI", km=60), p), "à 60 km")
+        self.assertIsNone(eliminee(offre(contract="CDI", km=None), p))  # lieu inconnu : reste
+
+        class Geo:  # Lyon -> Villeurbanne (proche), Lyon -> Rouen (loin), « France » inconnu
+            def distance(self, lieu, insee):
+                return {"Villeurbanne": 4, "76 - Rouen": 470}.get(lieu)
+        db = DB(":memory:")
+        db.user_ou_nouveau(5, "Léa")
+        db.maj_user(5, invited=1, active=1, profile=PROFIL)
+        li = [offre(title="Développeur web React", source_id=str(i), location=lieu, company=f"E{i}",
+                    description="React et Node", contract="CDI", key=cle_offre(f"E{i}", "Développeur web React", lieu))
+              for i, lieu in enumerate(["Villeurbanne", "76 - Rouen", "France"])]
+        t = Tournee(db, CFG, Secrets({}), linkedin=FauteSource(li), lieux=Geo())
+        t.collecter("2026-11-30")
+        lieux = sorted(db.offre(x["key"])["location"] for x in db.picks(5, "2026-11-30"))
+        self.assertEqual(lieux, ["France", "Villeurbanne"])
+
+    def test_pourquoi_positif(self):
+        self.assertEqual(positif("Le métier est bon mais le contrat n'est pas précisé."), "Le métier est bon.")
+        self.assertEqual(positif("Médiation culturelle à Paris, cependant le salaire est bas"),
+                         "Médiation culturelle à Paris.")
+        self.assertEqual(positif("Bon mais loin"), "Bon mais loin")  # trop court : on garde tel quel
+        self.assertEqual(positif("Médiation culturelle en CDI à Paris"), "Médiation culturelle en CDI à Paris")
 
     def test_message_echappe(self):
         u = {"first_name": "<Léa>"}

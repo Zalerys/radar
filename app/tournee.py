@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 from .ia import NOMS, joignable, ordre
 from .journal import log
-from .score import classer
+from .score import classer, rayon_max
 from .texte import CONTRATS, echapper, intitules, jours_ami, meme_annonce, norm, salaire_max_k
 
 FENETRE_MAX_S = 80 * 3600  # le lundi on rattrape le week-end, jamais plus de ~3 jours
@@ -50,7 +50,7 @@ def sans_doublons(cands: list, deja: list) -> list:
 
 
 class Tournee:
-    def __init__(self, db, cfg, secrets, linkedin=None, francetravail=None, session=None, autres=None):
+    def __init__(self, db, cfg, secrets, linkedin=None, francetravail=None, session=None, autres=None, lieux=None):
         self.db = db
         self.cfg = cfg
         self.secrets = secrets
@@ -60,6 +60,20 @@ class Tournee:
         # autres sites (Indeed, Welcome to the Jungle, HelloWork…) : objets avec .nom, .chercher(), et
         # .fiche() s'ils ne donnent pas la description dans la recherche
         self.autres = list(autres or [])
+        self.lieux = lieux  # geo.Lieux : distance offre-ami pour écarter ce qui sort du rayon (None = pas de filtre)
+
+    def distances(self, cands: list, p: dict) -> list:
+        """Pose o['km'] sur chaque offre quand le lieu est connu (lu par score.eliminee et l'IA)."""
+        insee = (p.get("ville") or {}).get("insee")
+        if not (self.lieux and insee):
+            return cands
+        for o in cands:
+            try:
+                o["km"] = self.lieux.distance(o.get("location") or "", insee)
+            except Exception as e:  # le géocodage ne doit jamais bloquer l'envoi
+                log("  Distance inconnue :", type(e).__name__)
+                o["km"] = None
+        return cands
 
     def lecteurs_fiche(self) -> dict:
         """source -> objet capable de lire la fiche complète d'une offre."""
@@ -144,6 +158,7 @@ class Tournee:
                 self.db.poser_picks(u["chat_id"], jour, [])
                 log(f"  {u['first_name'] or u['chat_id']} : aucune nouvelle offre")
                 continue
+            cands = self.distances(cands, u["profile"])
             sans_desc = [o for o in cands if o["source"] in lecteurs and not o["description"]]
             if sans_desc and budget_fiches > 0:
                 pre = classer(sans_desc, u["profile"], [], self.cfg)
@@ -160,6 +175,10 @@ class Tournee:
             cands = sans_doublons(cands, self.db.cles_envoyees(u["chat_id"]))
             if len(cands) < avant:
                 log(f"  {avant - len(cands)} doublon(s) écarté(s) (déjà envoyées ou même annonce sur 2 sites)")
+            cands = self.distances(cands, u["profile"])
+            loin = [o for o in cands if o.get("km") is not None and o["km"] > rayon_max(u["profile"])]
+            if loin:
+                log(f"  {len(loin)} offre(s) hors du rayon de {u['profile'].get('rayon') or 20} km écartée(s)")
             classes = classer(cands, u["profile"], ordre_ia, self.cfg, self.session)
             ia = any(x["ia"] for x in classes)
             seuil = self.cfg["seuil"] if ia else self.cfg["seuil_mots"]
