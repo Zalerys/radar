@@ -181,7 +181,7 @@ class Tournee:
                 log(f"  {len(loin)} offre(s) hors du rayon de {u['profile'].get('rayon') or 20} km écartée(s)")
             classes = classer(cands, u["profile"], ordre_ia, self.cfg, self.session)
             ia = any(x["ia"] for x in classes)
-            seuil = self.cfg["seuil"] if ia else self.cfg["seuil_mots"]
+            seuil = seuil_ami(self.cfg, u["chat_id"], ia)
             retenues = [x for x in classes if x["score"] >= seuil][: self.cfg["offres_par_envoi"]]
             self.db.poser_picks(u["chat_id"], jour, retenues)
             log(f"  {u['first_name'] or u['chat_id']} : {len(cands)} candidate(s), {len(retenues)} retenue(s)"
@@ -217,6 +217,15 @@ class Tournee:
             total += 1
         self.db.set("envoi:jour", jour)
         log(f"Envoi {jour} : {total} message(s)")
+
+
+def seuil_ami(cfg: dict, chat_id, ia: bool) -> int:
+    """Note minimale pour cet ami : « seuils_amis » (par id Telegram, note IA) sinon le seuil commun.
+    Le tri par mots-clés garde son propre seuil, décalé d'autant que celui de l'ami."""
+    perso = (cfg.get("seuils_amis") or {}).get(str(chat_id))
+    if perso is None:
+        return cfg["seuil"] if ia else cfg["seuil_mots"]
+    return int(perso) if ia else max(0, cfg["seuil_mots"] + int(perso) - cfg["seuil"])
 
 
 def message_rien(u: dict) -> str:

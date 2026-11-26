@@ -24,7 +24,7 @@ from app.sources.indeed import convertir as indeed_convertir  # noqa: E402
 from app.sources.francetravail_site import age_s as ft_age, analyser_detail as ft_detail, analyser_recherche as ft_recherche  # noqa: E402
 from app.sources.wttj import convertir as wttj_convertir  # noqa: E402
 from app.texte import cle_offre, detecter_contrat, intitules, meme_annonce, repartir_metiers, reponse_negative, salaire_max_k  # noqa: E402
-from app.tournee import Tournee, cle_recherche, fusionner, message, sans_doublons  # noqa: E402
+from app.tournee import Tournee, cle_recherche, fusionner, message, sans_doublons, seuil_ami  # noqa: E402
 
 FIX = RACINE / "tests" / "fixtures"
 CFG = charger_config()
@@ -660,6 +660,14 @@ class Planning(unittest.TestCase):
                          "Médiation culturelle à Paris.")
         self.assertEqual(positif("Bon mais loin"), "Bon mais loin")  # trop court : on garde tel quel
         self.assertEqual(positif("Médiation culturelle en CDI à Paris"), "Médiation culturelle en CDI à Paris")
+
+    def test_seuil_par_ami(self):
+        cfg = {"seuil": 60, "seuil_mots": 40, "seuils_amis": {"42": 50}}
+        self.assertEqual(seuil_ami(cfg, 42, True), 50)
+        self.assertEqual(seuil_ami(cfg, 42, False), 30)  # mots-clés décalés d'autant
+        self.assertEqual(seuil_ami(cfg, 7, True), 60)
+        self.assertEqual(seuil_ami(cfg, 7, False), 40)
+        self.assertEqual(seuil_ami({"seuil": 60, "seuil_mots": 40}, 42, True), 60)
 
     def test_message_echappe(self):
         u = {"first_name": "<Léa>"}

@@ -26,7 +26,7 @@ Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de tes
 
 ## Réglages
 
-`config/config.json` : heures de collecte et d'envoi, jours, seuils, nombre d'offres, délais LinkedIn, modèle Mistral.
+`config/config.json` : heures de collecte et d'envoi, jours, seuils (`seuils_amis` : note minimale propre à un ami, par id Telegram), nombre d'offres, délais LinkedIn, modèle Mistral.
 
 ## Développement
 

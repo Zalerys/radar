@@ -7,6 +7,7 @@
   "offres_par_envoi": 5,
   "seuil": 60,
   "seuil_mots": 40,
+  "seuils_amis": { "123456789": 50 },
   "candidats_par_ami": 20,
   "garde_offres_jours": 30,
   "linkedin": {
