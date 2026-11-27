@@ -393,8 +393,10 @@ class Conversation(unittest.TestCase):
         self.b.traiter(bouton(3, "ville:0"))
         self.b.traiter(bouton(3, "lrayon:30"))
         self.b.traiter(bouton(3, "lj:4"))
+        self.assertEqual(self.db.user(3)["step"], "lieux")  # encore 2 places (5 villes max)
+        self.b.traiter(bouton(3, "lx:ok"))
         u = self.db.user(3)
-        self.assertEqual(u["step"], "contrats")  # 2 autres villes : question suivante
+        self.assertEqual(u["step"], "contrats")
         self.assertEqual([(l["ville"]["insee"], l["rayon"], l["jour"]) for l in u["profile"]["lieux"]],
                          [("33063", 20, 2), ("93066", 30, 4)])
         self.assertEqual(u["profile"]["jour"], 0)
@@ -728,6 +730,11 @@ class Planning(unittest.TestCase):
         self.assertEqual([j for *_, j in jours_lieux({**p, "jour": None, "lieux": [{**p["lieux"][0], "jour": None}]})],
                          [0, 2])
         self.assertEqual(jours_ami(PROFIL), [0, 1, 2, 3, 4])  # une seule ville : le rythme choisi
+        # 5 villes = les 5 jours, une ville par jour ; une 6e est ignorée
+        cinq = {**PROFIL, "lieux": [{"ville": {"nom": f"V{i}", "insee": str(i)}, "rayon": 10} for i in range(5)]}
+        self.assertEqual(len(jours_lieux(cinq)), 5)
+        self.assertEqual(jours_ami(cinq), [0, 1, 2, 3, 4])
+        self.assertEqual([len(recherches_ami(cinq, j)) for j in range(5)], [1, 1, 1, 1, 1])
 
         class Geo:
             D = {("Villeurbanne", "69123"): 4, ("Villeurbanne", "33063"): 550,

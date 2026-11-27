@@ -229,7 +229,7 @@ def html_vers_texte(s: str) -> str:
     return s.strip()
 
 
-LIEUX_MAX = 2  # villes en plus de la ville principale (chacune multiplie les recherches)
+LIEUX_MAX = 4  # villes en plus de la principale : 5 villes = 5 jours (lundi-vendredi), une ville par jour
 
 
 def lieux_ami(p: dict) -> list:
