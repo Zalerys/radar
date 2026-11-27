@@ -6,7 +6,7 @@ from .ia import NOMS, joignable, ordre
 from .journal import log
 from .score import classer, rayon_max
 from .texte import CONTRATS, echapper, intitules, jours_ami, jours_lieux, lieux_ami, \
-    meme_annonce, norm, plusieurs_villes, salaire_max_k, texte_lieux
+    meme_annonce, norm, plusieurs_villes, profil_culture, salaire_max_k, texte_lieux
 
 FENETRE_MAX_S = 80 * 3600  # le lundi on rattrape le week-end, jamais plus de ~3 jours
 FENETRE_NOUVEAU_S = 7 * 24 * 3600  # première recherche d'un profil : la dernière semaine d'offres
@@ -150,6 +150,8 @@ class Tournee:
             log(f"  Recherche sur {fenetre // 3600} h autour de {(p.get('ville') or {}).get('nom')}"
                 f" ({p.get('rayon') or 20} km)")
             lot = []
+            # sites de la culture (Profilculture…) : seulement si le profil relève de la culture
+            sites = [s for s in self.autres if not getattr(s, "culture", False) or profil_culture(p)]
             for nom in intitules(p):  # une recherche par intitulé (métier + autres noms)
                 q = {**p, "metier": nom}
                 if self.ft:
@@ -163,7 +165,7 @@ class Tournee:
                     r = self.li.chercher(q, fenetre)
                     log(f"  LinkedIn « {nom} » : {len(r)} offre(s)")
                     lot += r
-                for s in self.autres:
+                for s in sites:
                     try:
                         r = s.chercher(q, fenetre)
                         log(f"  {s.nom} « {nom} » : {len(r)} offre(s)")

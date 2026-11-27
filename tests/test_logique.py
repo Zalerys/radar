@@ -502,6 +502,17 @@ class SitesCulture(unittest.TestCase):
         self.assertEqual(analyser_lieu(b["location"])[0], "Reims")
         self.assertEqual(ecge.analyser_flux("pas du xml"), [])
 
+    def test_profil_culture(self):
+        from app.texte import profil_culture
+        ons = {"metier": "Médiateur culturel", "autres": ["Responsable développement des publics"]}
+        tessy = {"metier": "Chef de projet", "autres": ["assistant chef de projet", "visuel merchandising",
+                                                         "chargé de communication", "chef de projet influence"]}
+        self.assertTrue(profil_culture(ons))
+        self.assertFalse(profil_culture(tessy))
+        self.assertTrue(profil_culture({"metier": "Régisseuse lumière"}))
+        self.assertTrue(profil_culture({"metier": "Chargé de communication", "mots": ["théâtre"]}))
+        self.assertFalse(profil_culture({"metier": "Développeur web"}))
+
     def test_emploiculture_ge_hors_region(self):
         class Session:
             headers = {}

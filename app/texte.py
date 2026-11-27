@@ -295,6 +295,20 @@ def intitules(p: dict) -> list:
     return out
 
 
+# mots (début de mot, sans accents) qui signalent un métier de la culture : les sites spécialisés
+# (Profilculture, Emploi Culture Grand Est) ne sont interrogés que pour ces profils
+_CULTURE = re.compile(r"\b(cultur|artist|artistiq|spectacle|theatr|muse[eu]|museal|patrimoin|exposition|galerie|"
+                      r"festival|cinema|audiovisuel|regisseu|regie|scenograph|danse|musique|musical|orchestr|opera|"
+                      r"cirque|edition|editori|librair|bibliothe|mediathe|archiv|conservat|billetteri|booking|"
+                      r"tournee|publics|plasticien|comedien|photographe|illustrat)")
+
+
+def profil_culture(p: dict) -> bool:
+    """Un intitulé ou un mot-clé du profil relève de la culture (« Médiateur culturel », « régisseur »…)."""
+    textes = intitules(p) + list(p.get("autres") or []) + list(p.get("mots") or [])
+    return any(_CULTURE.search(norm(t)) for t in textes if isinstance(t, str))
+
+
 def reponse_negative(s: str) -> bool:
     """« non », « normalement non », « aucun », « rien »… : l'ami n'a rien à ajouter."""
     n = norm(s or "").strip(" .!")

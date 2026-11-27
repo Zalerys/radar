@@ -79,6 +79,7 @@ def analyser_flux(xml: str, maintenant=None) -> list:
 class EmploiCultureGE:
     nom = "Emploi Culture Grand Est"
     code = "emploiculture_ge"
+    culture = True  # interrogé seulement pour un profil de la culture (texte.profil_culture)
 
     def __init__(self, cfg: dict, session=None):
         self.cfg = cfg

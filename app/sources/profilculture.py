@@ -119,6 +119,7 @@ def analyser_fiche(page: str):
 class Profilculture:
     nom = "Profilculture"
     code = "profilculture"
+    culture = True  # interrogé seulement pour un profil de la culture (texte.profil_culture)
 
     def __init__(self, cfg: dict, session=None, dormir=time.sleep):
         self.cfg = cfg
