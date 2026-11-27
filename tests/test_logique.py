@@ -16,7 +16,7 @@ from app.main import a_faire  # noqa: E402
 from app.geo import analyser_lieu  # noqa: E402
 from app.score import (classer, ecart_anglais, ecart_langues, ecart_niveau, eliminee, langues_exigees, positif,  # noqa: E402
                        score_mots)
-from app.texte import lire_langues  # noqa: E402
+from app.texte import jours_ami, jours_lieux, lire_langues, texte_rythme  # noqa: E402
 from app.sources.francetravail import convertir  # noqa: E402
 from app.sources.linkedin import analyser_fiche, analyser_recherche  # noqa: E402
 from app.sources.hellowork import age_s as hw_age, analyser_fiche as hw_fiche, analyser_recherche as hw_recherche  # noqa: E402
@@ -369,25 +369,38 @@ class Conversation(unittest.TestCase):
         self.b.traiter(bouton(3, "rayon:10"))
         self.assertIn("Lyon (10 km)", self.tg.envois[-1][1])
         self.b.traiter(bouton(3, "lx:add"))
+        self.assertEqual(self.db.user(3)["step"], "jour")  # d'abord le jour de Lyon
+        self.b.traiter(bouton(3, "jr:0"))
         self.assertEqual(self.db.user(3)["step"], "lieu_ville")
         self.b.traiter(msg(3, "lyon"))  # déjà la ville principale : refusée
         self.assertIn("déjà dans ta recherche", self.tg.envois[-2][1])
         self.assertEqual(self.db.user(3)["step"], "lieux")
         self.b.traiter(bouton(3, "lx:add"))
+        self.assertEqual(self.db.user(3)["step"], "lieu_ville")  # jour de Lyon déjà choisi
         self.b.traiter(msg(3, "Bordeaux"))
         self.assertEqual(self.db.user(3)["step"], "lieu_rayon")
         self.b.traiter(bouton(3, "lrayon:20"))
+        self.assertEqual(self.db.user(3)["step"], "lieu_jour")
+        jours_proposes = [b["callback_data"] for l in self.tg.envois[-1][2] for b in l]
+        self.assertNotIn("lj:0", jours_proposes)  # lundi pris par Lyon
+        self.b.traiter(bouton(3, "lj:0"))  # refusé
+        self.assertEqual(self.db.user(3)["step"], "lieu_jour")
+        self.b.traiter(bouton(3, "lj:2"))
         self.assertEqual(self.db.user(3)["step"], "lieux")  # une place reste
         self.b.traiter(bouton(3, "lx:add"))
         self.b.traiter(msg(3, "Saint-Denis"))  # homonymes : choix
         self.assertEqual(self.db.user(3)["step"], "lieu_choix")
         self.b.traiter(bouton(3, "ville:0"))
         self.b.traiter(bouton(3, "lrayon:30"))
+        self.b.traiter(bouton(3, "lj:4"))
         u = self.db.user(3)
         self.assertEqual(u["step"], "contrats")  # 2 autres villes : question suivante
-        self.assertEqual([(l["ville"]["insee"], l["rayon"]) for l in u["profile"]["lieux"]],
-                         [("33063", 20), ("93066", 30)])
+        self.assertEqual([(l["ville"]["insee"], l["rayon"], l["jour"]) for l in u["profile"]["lieux"]],
+                         [("33063", 20, 2), ("93066", 30, 4)])
+        self.assertEqual(u["profile"]["jour"], 0)
         self.assertNotIn("_lieu", u["profile"])
+        self.assertEqual(texte_rythme(u["profile"]), "Lyon le lundi, Bordeaux le mercredi, Saint-Denis le vendredi")
+        self.assertEqual(jours_ami(u["profile"]), [0, 2, 4])
         # retirer depuis /profil
         self.b.traiter(bouton(3, "edit:lieux"))
         self.b.traiter(bouton(3, "lx:vider"))
@@ -700,12 +713,21 @@ class Planning(unittest.TestCase):
 
     def test_plusieurs_villes(self):
         """Lyon 20 km + Bordeaux 10 km : une recherche par ville, chaque offre jugée sur la ville la plus favorable."""
-        p = {**PROFIL, "lieux": [{"ville": {"nom": "Bordeaux", "insee": "33063", "cp": "33000", "dep": "33"},
-                                  "rayon": 10}]}
+        p = {**PROFIL, "jour": 0, "lieux": [{"ville": {"nom": "Bordeaux", "insee": "33063", "cp": "33000",
+                                                       "dep": "33"}, "rayon": 10, "jour": 2}]}
         rs = recherches_ami(p)
         self.assertEqual(len(rs), 2)
         self.assertEqual(rs[0][0], cle_recherche(PROFIL))  # la ville principale garde sa clé
         self.assertEqual((rs[1][1]["ville"]["nom"], rs[1][1]["rayon"]), ("Bordeaux", 10))
+        # chaque ville son jour : lundi Lyon, mercredi Bordeaux, mardi rien
+        self.assertEqual([q["ville"]["nom"] for _, q in recherches_ami(p, 0)], ["Lyon"])
+        self.assertEqual([q["ville"]["nom"] for _, q in recherches_ami(p, 2)], ["Bordeaux"])
+        self.assertEqual(recherches_ami(p, 1), [])
+        self.assertEqual(jours_ami(p), [0, 2])
+        # jours absents ou en double : jours libres attribués d'office
+        self.assertEqual([j for *_, j in jours_lieux({**p, "jour": None, "lieux": [{**p["lieux"][0], "jour": None}]})],
+                         [0, 2])
+        self.assertEqual(jours_ami(PROFIL), [0, 1, 2, 3, 4])  # une seule ville : le rythme choisi
 
         class Geo:
             D = {("Villeurbanne", "69123"): 4, ("Villeurbanne", "33063"): 550,
@@ -734,6 +756,13 @@ class Planning(unittest.TestCase):
         self.assertEqual(src.requetes, 2)
         lieux = sorted(db.offre(x["key"])["location"] for x in db.picks(6, "2026-11-30"))
         self.assertEqual(lieux, ["Mérignac", "Villeurbanne"])  # Libourne : 30 km > 10 + 5
+        # ami déjà servi : mardi rien, mercredi seulement Bordeaux
+        db.set("premier:6", "2026-11-30")
+        t.collecter("2026-12-01")
+        self.assertEqual(src.requetes, 2)
+        self.assertEqual(db.picks(6, "2026-12-01"), [])
+        t.collecter("2026-12-02")
+        self.assertEqual(src.requetes, 3)
 
     def test_pourquoi_positif(self):
         self.assertEqual(positif("Le métier est bon mais le contrat n'est pas précisé."), "Le métier est bon.")

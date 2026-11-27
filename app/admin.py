@@ -10,7 +10,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .journal import log
-from .texte import FREQUENCES, frequence
+from .texte import jours_ami, texte_rythme
 
 MSG_STOP = ("Gustave a mis en pause tes offres Radar. "
             "Tu peux les relancer quand tu veux avec /reprendre.")
@@ -26,7 +26,6 @@ def abonnes(db) -> list:
         u = db.user(r["chat_id"])
         p = u["profile"]
         complet = bool(p.get("metier") and p.get("ville"))
-        n = frequence(p)
         if not complet:
             etat = "inscription"
         elif u["active"]:
@@ -36,8 +35,8 @@ def abonnes(db) -> list:
         out.append({
             "id": u["chat_id"],
             "prenom": u["first_name"] or "Sans prénom",
-            "parSemaine": n,
-            "jours": FREQUENCES[n][1],
+            "parSemaine": len(jours_ami(p)),
+            "jours": texte_rythme(p),
             "etat": etat,  # actif | pause (par l'ami) | arrete (par Gustave) | inscription (profil pas fini)
             "inscritLe": _date(u["created_at"]),
             "dernierEnvoi": db.get(f"premier:{u['chat_id']}"),

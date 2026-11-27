@@ -97,10 +97,6 @@ def frequence(p: dict) -> int:
     return f if f in FREQUENCES else 5
 
 
-def jours_ami(p: dict) -> list:
-    return FREQUENCES[frequence(p)][0]
-
-
 AUTRES_MAX = 5  # intitulés en plus du métier (chacun coûte une recherche France Travail)
 
 MOTS_VIDES = {"de", "du", "des", "la", "le", "les", "et", "en", "a", "au", "aux", "un", "une", "pour", "d", "l",
@@ -250,6 +246,42 @@ def lieux_ami(p: dict) -> list:
 def texte_lieux(p: dict) -> str:
     """« Paris (10 km), Lyon (20 km) »."""
     return ", ".join(f"{v.get('nom')} ({r} km)" for v, r in lieux_ami(p))
+
+
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]  # jours d'envoi possibles (0 = lundi)
+ORDRE_JOURS = [0, 2, 4, 1, 3]  # jours proposés par défaut : bien espacés
+
+
+def jours_lieux(p: dict) -> list:
+    """[(ville, rayon, jour)] : avec plusieurs villes, chaque ville a son jour de recherche (un jour différent
+    par ville). Un jour manquant prend le premier jour libre (lundi, mercredi, vendredi…)."""
+    lieux = lieux_ami(p)
+    voulus = [p.get("jour")] + [l.get("jour") for l in list(p.get("lieux") or [])[:LIEUX_MAX] if l.get("ville")]
+    pris, out = set(), []
+    for (v, r), j in zip(lieux, voulus):
+        if not (isinstance(j, int) and 0 <= j < len(JOURS)) or j in pris:
+            j = next(x for x in ORDRE_JOURS if x not in pris)
+        pris.add(j)
+        out.append((v, r, j))
+    return out
+
+
+def plusieurs_villes(p: dict) -> bool:
+    return len(lieux_ami(p)) > 1
+
+
+def jours_ami(p: dict) -> list:
+    """Jours d'envoi : ceux des villes s'il y en a plusieurs, sinon le rythme choisi."""
+    if plusieurs_villes(p):
+        return sorted(j for _, _, j in jours_lieux(p))
+    return FREQUENCES[frequence(p)][0]
+
+
+def texte_rythme(p: dict) -> str:
+    """« Paris le lundi, Bordeaux le mercredi » ou « Lundi, mercredi et vendredi »."""
+    if plusieurs_villes(p):
+        return ", ".join(f"{v.get('nom')} le {JOURS[j]}" for v, _, j in sorted(jours_lieux(p), key=lambda x: x[2]))
+    return FREQUENCES[frequence(p)][1]
 
 
 def intitules(p: dict) -> list:

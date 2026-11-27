@@ -5,8 +5,8 @@ from datetime import date, datetime
 from .ia import NOMS, joignable, ordre
 from .journal import log
 from .score import classer, rayon_max
-from .texte import CONTRATS, echapper, intitules, jours_ami, lieux_ami, meme_annonce, norm, \
-    salaire_max_k, texte_lieux
+from .texte import CONTRATS, echapper, intitules, jours_ami, jours_lieux, lieux_ami, \
+    meme_annonce, norm, plusieurs_villes, salaire_max_k, texte_lieux
 
 FENETRE_MAX_S = 80 * 3600  # le lundi on rattrape le week-end, jamais plus de ~3 jours
 FENETRE_NOUVEAU_S = 7 * 24 * 3600  # première recherche d'un profil : la dernière semaine d'offres
@@ -19,11 +19,15 @@ def cle_recherche(p: dict) -> str:
                      ",".join(sorted(p.get("contrats") or []))])
 
 
-def recherches_ami(p: dict) -> list:
+def recherches_ami(p: dict, jsem: int | None = None) -> list:
     """[(clé, profil réduit à une ville)] : une recherche par ville de l'ami (principale puis autres villes).
-    La ville principale garde la même clé qu'avant l'ajout des autres villes."""
+    La ville principale garde la même clé qu'avant l'ajout des autres villes.
+    jsem (0 = lundi) : avec plusieurs villes, seulement la ou les villes dont c'est le jour."""
     out, vues = [], set()
-    for ville, rayon in lieux_ami(p):
+    multi = plusieurs_villes(p)
+    for ville, rayon, j in jours_lieux(p):
+        if multi and jsem is not None and j != jsem:
+            continue
         q = {**p, "ville": ville, "rayon": rayon, "lieux": []}
         ck = cle_recherche(q)
         if ck not in vues:
@@ -109,13 +113,15 @@ class Tournee:
                 out[getattr(s, "code", s.nom.lower())] = s
         return out
 
-    def fenetre_s(self, maintenant, ck):
+    def fenetre_s(self, maintenant, ck, hebdo=False):
         """Depuis la dernière collecte de cette recherche ; 7 jours pour une recherche nouvelle (nouvel ami
-        ou profil modifié), pour que le premier message ne soit pas vide."""
+        ou profil modifié), pour que le premier message ne soit pas vide. hebdo : ville cherchée une fois par
+        semaine (son jour), on remonte jusqu'à 7 jours."""
         dernier = float(self.db.get(f"collecte:fin:{ck}", 0) or 0)
         if not dernier:
             return FENETRE_NOUVEAU_S
-        return int(min(FENETRE_MAX_S, max(6 * 3600, maintenant - dernier + 1800)))
+        plafond = FENETRE_NOUVEAU_S if hebdo else FENETRE_MAX_S
+        return int(min(plafond, max(6 * 3600, maintenant - dernier + 1800)))
 
     def collecter(self, jour: str, seulement_nouveaux=False):
         debut = time.time()
@@ -126,15 +132,20 @@ class Tournee:
             self.db.set("collecte:jour", jour)
             self.db.set("collecte:fin", time.time())
             return
-        recherches = {}
+        jsem = date.fromisoformat(jour).weekday()
+        neufs = {n["chat_id"] for n in self.db.nouveaux()}
+        recherches, quotidiennes = {}, set()
         for u in amis:
-            for ck, q in recherches_ami(u["profile"]):
+            # plusieurs villes : chaque ville n'est cherchée que son jour (toutes pour un premier envoi)
+            for ck, q in recherches_ami(u["profile"], None if u["chat_id"] in neufs else jsem):
                 recherches.setdefault(ck, q)
+                if not plusieurs_villes(u["profile"]):
+                    quotidiennes.add(ck)
         log(f"Collecte {jour} : {len(amis)} ami(s){' nouveau(x)' if seulement_nouveaux else ''}, "
             f"{len(recherches)} recherche(s)")
 
         for ck, p in recherches.items():
-            fenetre = self.fenetre_s(debut, ck)
+            fenetre = self.fenetre_s(debut, ck, hebdo=ck not in quotidiennes)
             log(f"  Recherche sur {fenetre // 3600} h autour de {(p.get('ville') or {}).get('nom')}"
                 f" ({p.get('rayon') or 20} km)")
             lot = []
@@ -173,11 +184,10 @@ class Tournee:
                 ordre_ia = ordre_ia[1:]
         log("  Tri par " + (" puis ".join(NOMS[n] for n, _ in ordre_ia) if ordre_ia else "mots-clés (aucune clé IA)"))
         # seuls les amis dont c'est le jour (ou qui n'ont encore rien reçu) sont triés et recevront un message
-        jsem = date.fromisoformat(jour).weekday()
-        neufs = {n["chat_id"] for n in self.db.nouveaux()}
         amis = [u for u in amis if u["chat_id"] in neufs or jsem in jours_ami(u["profile"])]
         for u in amis:
-            ck = [c for c, _ in recherches_ami(u["profile"])]  # une recherche par ville de l'ami
+            # la ou les villes du jour (toutes pour un premier envoi)
+            ck = [c for c, _ in recherches_ami(u["profile"], None if u["chat_id"] in neufs else jsem)]
             ck_fiche = ck[0]
             # depuis le dernier tri de cet ami : un envoi espacé regroupe les jours sautés
             depuis = min(debut, float(self.db.get(f"tri:fin:{u['chat_id']}", 0) or 0) or debut - FENETRE_NOUVEAU_S)

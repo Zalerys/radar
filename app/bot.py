@@ -6,14 +6,14 @@ from .journal import log
 from .telegram import TelegramErreur
 from .texte import (ANGLAIS, AUTRES_MAX, CONTRATS, FREQUENCES, LIEUX_MAX, NIVEAUX, echapper, frequence, lire_langues,
                     repartir_metiers, reponse_negative,
-                    liste_mots, texte_langues, texte_lieux)
+                    liste_mots, texte_langues, texte_lieux, JOURS, jours_lieux, plusieurs_villes, texte_rythme)
 
 RAYONS = [10, 20, 30, 50, 100]
 ESSAIS_MAX = 5
 ORDRE = ["metier", "autres", "ville", "rayon", "lieux", "contrats", "niveau", "salaire", "mots", "exclus", "anglais",
          "langues", "frequence"]
 TEXTE_LIBRE = ("metier", "autres", "ville", "lieu_ville", "salaire", "mots", "exclus", "langues")
-A_BOUTONS = ("rayon", "lieux", "lieu_rayon", "contrats", "niveau", "anglais", "frequence")
+A_BOUTONS = ("rayon", "lieux", "lieu_rayon", "jour", "lieu_jour", "contrats", "niveau", "anglais", "frequence")
 LIBELLES = {
     "metier": "Métier",
     "autres": "Autres noms",
@@ -44,6 +44,11 @@ def code_valide(propose: str, attendu: str) -> bool:
     return bool(b) and hmac.compare_digest(a, b)
 
 
+def _rythme_phrase(p: dict) -> str:
+    """Fin de phrase « …, lundi, mercredi et vendredi » ou « …, Paris le lundi, Lyon le mercredi »."""
+    return texte_rythme(p) if plusieurs_villes(p) else texte_rythme(p).lower()
+
+
 def _meme_ville(a: dict, b: dict) -> bool:
     if a.get("insee") and b.get("insee"):
         return a["insee"] == b["insee"]
@@ -58,7 +63,7 @@ def resume_profil(p: dict) -> str:
         if champ == "rayon":
             return f"{v} km" if v else "—"
         if champ == "lieux":
-            return echapper(texte_lieux({"lieux": v})) if v else "—"
+            return echapper(", ".join(f"{v.get('nom')} ({r} km)" for v, r, _ in jours_lieux(p)[1:])) if v else "—"
         if champ == "contrats":
             return ", ".join(CONTRATS[c] for c in v) if v else "tous"
         if champ == "salaire":
@@ -72,6 +77,8 @@ def resume_profil(p: dict) -> str:
         if champ == "langues":
             return echapper(texte_langues(v)) if v else "—"
         if champ == "frequence":
+            if plusieurs_villes(p):
+                return echapper(texte_rythme(p))
             n = frequence(p)
             return f"{n} fois par semaine ({FREQUENCES[n][1].lower()})" if n > 1 else "1 fois par semaine (le lundi)"
         return echapper(v) if v else "—"
@@ -171,7 +178,7 @@ class Bot:
             self.db.maj_user(cid, active=1)
             self.db.x("DELETE FROM kv WHERE k=?", (f"stop_admin:{cid}",))
             return self._envoyer(cid, "C'est reparti : prochaines offres vers 8 h, "
-                                      + FREQUENCES[frequence(u["profile"])][1].lower() + ".")
+                                      + echapper(_rythme_phrase(u["profile"])) + ".")
         if cmd == "supprimer":
             return self._envoyer(cid, "Effacer ton profil et l'historique des offres ?",
                                  [[{"text": "Oui, tout effacer", "callback_data": "del:oui"},
@@ -246,6 +253,17 @@ class Bot:
             nom = echapper(((p.get("_lieu") or {}).get("nom")) or "cette ville")
             self._envoyer(cid, f"Jusqu'à quelle <b>distance</b> de {nom} ?",
                           [[{"text": f"{r} km", "callback_data": f"lrayon:{r}"} for r in RAYONS]])
+        elif champ == "jour":
+            nom = echapper((p.get("ville") or {}).get("nom") or "ta ville")
+            self._envoyer(cid, "Avec plusieurs villes, chaque ville a <b>son jour</b> : je cherche et je t'envoie "
+                               f"les offres d'une ville le jour choisi pour elle.\nQuel jour pour <b>{nom}</b> ?",
+                          [[{"text": JOURS[j].capitalize(), "callback_data": f"jr:{j}"} for j in range(len(JOURS))]])
+        elif champ == "lieu_jour":
+            nom = echapper(((p.get("_lieu") or {}).get("nom")) or "cette ville")
+            pris = {j for _, _, j in jours_lieux(p)}
+            self._envoyer(cid, f"Quel <b>jour</b> pour {nom} ?",
+                          [[{"text": JOURS[j].capitalize(), "callback_data": f"lj:{j}"}
+                            for j in range(len(JOURS)) if j not in pris]])
         elif champ == "contrats":
             self.db.maj_user(cid, profile={**p, "_choix": list(p.get("contrats") or [])})
             self._envoyer(cid, "Quels <b>contrats</b> ? Coche puis valide (rien de coché = tous).",
@@ -258,6 +276,11 @@ class Bot:
         elif champ == "exclus":
             self._envoyer(cid, "Des mots à <b>éviter</b> ? (ex. « commercial, nuit »)", passer)
         elif champ == "frequence":
+            if plusieurs_villes(p):  # le rythme vient des jours des villes
+                if not suite:
+                    self._envoyer(cid, f"Avec plusieurs villes, le rythme suit leurs jours : "
+                                       f"{echapper(texte_rythme(p))}. Change-les dans « Autres villes ».")
+                return self._fin_champ(cid, p, "frequence")
             self._envoyer(cid, "Dernière question : <b>combien de fois par semaine</b> veux-tu recevoir des offres ?\n"
                                "Moins souvent = les offres des jours sautés sont regroupées.",
                           [[{"text": f"{n} × — {t}", "callback_data": f"frq:{n}"}] for n, (_, t) in FREQUENCES.items()])
@@ -371,7 +394,7 @@ class Bot:
         if premiere:
             self.db.maj_user(cid, profile=p, step=None, active=1)
             intro = ("Profil enregistré ✅ Premières offres demain matin vers 8 h, puis "
-                     + FREQUENCES[frequence(p)][1].lower().replace("le lundi", "chaque lundi") + ".")
+                     + echapper(_rythme_phrase(p)).replace("le lundi", "chaque lundi") + ".")
         else:
             self.db.maj_user(cid, profile=p, step=None)
             intro = "Profil mis à jour ✅" + ("" if u["active"] else " (envois en pause : /reprendre)")
@@ -414,16 +437,31 @@ class Bot:
             return self._choisir_ville(cid, int(val))
         if genre == "lx" and u["step"] == "lieux":
             if val == "add" and len(p.get("lieux") or []) < LIEUX_MAX:
-                return self._demander(cid, "lieu_ville", p.get("_suite", True))
+                # première autre ville : d'abord le jour de la ville principale
+                demande = p.get("lieux") or isinstance(p.get("jour"), int)
+                return self._demander(cid, "lieu_ville" if demande else "jour", p.get("_suite", True))
             if val == "vider":
                 p["lieux"] = []
+                p.pop("jour", None)  # le jour de la ville principale sera redemandé
                 self.db.maj_user(cid, profile=p)
                 return self._demander(cid, "lieux", p.get("_suite", True))
             if val == "ok":
                 p["lieux"] = list(p.get("lieux") or [])
                 return self._fin_champ(cid, p, "lieux")
+        if genre == "jr" and u["step"] == "jour" and val.isdigit() and int(val) < len(JOURS):
+            p["jour"] = int(val)
+            self.db.maj_user(cid, profile=p)
+            return self._demander(cid, "lieu_ville", p.get("_suite", True))
         if genre == "lrayon" and u["step"] == "lieu_rayon" and val.isdigit() and p.get("_lieu"):
-            p["lieux"] = list(p.get("lieux") or []) + [{"ville": p.pop("_lieu"), "rayon": int(val)}]
+            p["_lieu_rayon"] = int(val)
+            self.db.maj_user(cid, profile=p)
+            return self._demander(cid, "lieu_jour", p.get("_suite", True))
+        if genre == "lj" and u["step"] == "lieu_jour" and val.isdigit() and p.get("_lieu"):
+            j = int(val)
+            if j >= len(JOURS) or j in {x for _, _, x in jours_lieux(p)}:
+                return self._demander(cid, "lieu_jour", p.get("_suite", True))
+            p["lieux"] = list(p.get("lieux") or []) + [{"ville": p.pop("_lieu"), "rayon": p.pop("_lieu_rayon", 20),
+                                                        "jour": j}]
             if len(p["lieux"]) >= LIEUX_MAX:  # plus de place : question suivante
                 return self._fin_champ(cid, p, "lieux")
             self.db.maj_user(cid, profile=p)
