@@ -18,7 +18,7 @@ from urllib.parse import quote
 import requests
 
 from ..journal import log
-from ..texte import cle_offre, html_vers_texte, mots
+from ..texte import cle_offre, html_vers_texte, titre_proche as proche
 
 BASE = "https://choisirleservicepublic.gouv.fr"
 LISTE = BASE + "/nos-offres/filtres/mot-cles/{mc}/localisation/{loc}/date-de-publication/{periode}/"
@@ -53,22 +53,6 @@ def _txt(s: str) -> str:
 
 def _sans_accents(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
-
-
-# mots trop généraux pour dire qu'un titre parle du même métier
-_GENERAUX = {"responsable", "chef", "cheffe", "charge", "chargee", "assistant", "assistante", "adjoint", "adjointe",
-             "agent", "directeur", "directrice", "mission", "poste", "service"}
-
-
-def racines(s: str) -> set:
-    return {m[:6] for m in mots(s) if m not in _GENERAUX and len(m) > 2}
-
-
-def proche(titre: str, metier: str) -> bool:
-    """La recherche du site est très large (« visuel merchandising » remonte des infirmiers) : on garde les
-    titres qui partagent au moins un mot utile avec l'intitulé (« culturel » / « culturelle »)."""
-    r = racines(metier)
-    return not r or bool(r & racines(titre))
 
 
 def separer_employeur(titre: str, employeur: str):

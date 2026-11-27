@@ -63,6 +63,11 @@
     "delai_s": 3,
     "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
   },
+  "stationf": {
+    "actif": true,
+    "max_resultats": 100,
+    "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+  },
   "ia": {
     "local": { "url": "http://100.x.y.z:11434", "modele": "mistral-small:24b", "attente_max_min": 20, "delai_s": 300 },
     "mistral_jusqu_au": "2026-12-20",

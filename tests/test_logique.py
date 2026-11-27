@@ -566,6 +566,60 @@ class ServicePublicTest(unittest.TestCase):
         self.assertFalse(sp.proche("Chef du bureau des marchés", "Chef de projet"))
 
 
+class StationFTest(unittest.TestCase):
+    class Rep:
+        def __init__(self, status, texte="", donnees=None):
+            self.status_code, self.text, self._d = status, texte, donnees
+
+        def json(self):
+            return self._d
+
+    class Session:
+        def __init__(self, hits):
+            self.headers, self.hits, self.corps = {}, hits, None
+
+        def get(self, url, timeout=None):
+            if url.endswith("/search"):
+                return StationFTest.Rep(200, '<input type="hidden" id="algolia_api_key" value="CLE-PUBLIQUE" />')
+            return StationFTest.Rep(200, (FIX / "stationf_fiche.html").read_text(encoding="utf-8"))
+
+        def post(self, url, json=None, timeout=None, headers=None):
+            self.corps, self.cle = json, headers["x-algolia-api-key"]
+            return StationFTest.Rep(200, donnees={"hits": self.hits})
+
+    def test_chercher_et_fiche(self):
+        from app.sources import stationf as sf
+        hits = json.loads((FIX / "stationf_hits.json").read_text(encoding="utf-8"))
+        s = self.Session(hits)
+        src = sf.StationF({"user_agent": "UA", "max_resultats": 100}, session=s)
+        src.centre = lambda ville: (48.8566, 2.3522)
+        maintenant = time.time
+        try:
+            time.time = lambda: datetime(2026, 11, 27, 12, tzinfo=ZoneInfo("UTC")).timestamp()
+            r = src.chercher({"metier": "Sales manager", "ville": {"nom": "Paris"}, "rayon": 20}, 30 * 86400)
+            self.assertEqual(src.chercher({"metier": "Sales manager", "ville": {"nom": "Paris"}}, 86400), [])
+        finally:
+            time.time = maintenant
+        self.assertEqual(s.cle, "CLE-PUBLIQUE")
+        self.assertEqual(s.corps["aroundRadius"], 20000)
+        self.assertEqual(len(r), 2)  # « Bras droit … (Sales & Marketing) » partage « sales »
+        self.assertEqual(len(src.chercher({"metier": "Bras droit", "ville": {"nom": "Paris"}}, 10 ** 9)), 1)
+        o = r[0]
+        self.assertEqual((o["title"], o["company"], o["source"], o["source_id"]),
+                         ("Sales manager", "Estuaire", "stationf", "estuaire/sales-manager_paris"))
+        self.assertEqual(o["url"], "https://jobs.stationf.co/companies/estuaire/jobs/sales-manager_paris")
+        self.assertEqual(o["contract"], "CDI")
+        self.assertIn("Estuaire", src.fiche(o["source_id"])["description"])
+        self.assertIsNone(sf.analyser_fiche("<html></html>"))
+        self.assertIsNone(sf.lire_cle("<html></html>"))
+
+    def test_titre_proche(self):
+        from app.texte import titre_proche
+        self.assertTrue(titre_proche("STAGE - Chef.fe de projets Innovation", "Chef de projet"))
+        self.assertFalse(titre_proche("Senior Software Engineer (Python)", "chargé de communication"))
+        self.assertTrue(titre_proche("Tout poste", "Chef"))  # intitulé sans mot utile : on garde
+
+
 class FranceTravailSiteTest(unittest.TestCase):
     """Site public candidat.francetravail.fr (l'API officielle a été retirée)."""
 

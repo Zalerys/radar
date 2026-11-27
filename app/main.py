@@ -16,6 +16,7 @@ from .sources.emploiculture_ge import EmploiCultureGE
 from .sources.hellowork import HelloWork
 from .sources.profilculture import Profilculture
 from .sources.servicepublic import ServicePublic
+from .sources.stationf import StationF
 from .sources.indeed import Indeed
 from .sources.linkedin import LinkedIn
 from .sources.wttj import WTTJ
@@ -28,7 +29,7 @@ def autres_sources(cfg) -> list:
     out = []
     for cle, classe in (("indeed", Indeed), ("wttj", WTTJ), ("hellowork", HelloWork),
                         ("francetravail_site", FranceTravailSite), ("profilculture", Profilculture),
-                        ("emploiculture_ge", EmploiCultureGE), ("servicepublic", ServicePublic)):
+                        ("emploiculture_ge", EmploiCultureGE), ("servicepublic", ServicePublic), ("stationf", StationF)):
         if (cfg.get(cle) or {}).get("actif"):
             out.append(classe(cfg[cle]))
     return out

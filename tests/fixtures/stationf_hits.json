@@ -1,0 +1,104 @@
+[
+ {
+  "slug": "sales-manager_paris",
+  "name": "Sales manager",
+  "language": "en",
+  "published_at": "2026-11-09T10:00:00.000+01:00",
+  "reference": "ESTUA_xodKVx1",
+  "organization": {
+   "name": "Estuaire",
+   "slug": "estuaire",
+   "reference": "rbOxfo"
+  },
+  "contract_type": "FULL_TIME",
+  "salary_currency": "EUR",
+  "salary_minimum": null,
+  "salary_maximum": null,
+  "salary_period": "yearly",
+  "office": {
+   "city": "Paris",
+   "district": "Paris",
+   "state": "Ile-de-France",
+   "country": "France",
+   "country_code": "FR"
+  },
+  "offices": [
+   {
+    "city": "Paris",
+    "district": "Paris",
+    "state": "Ile-de-France",
+    "country": "France",
+    "country_code": "FR"
+   }
+  ],
+  "profession": {
+   "name": {
+    "fr": "Commercial",
+    "en": "Sales",
+    "es": "Comercial",
+    "cs": "Sales",
+    "sk": "Obchod"
+   },
+   "category": {
+    "fr": "Business",
+    "en": "Business",
+    "es": "Negocios",
+    "cs": "Business",
+    "sk": "Obchod"
+   },
+   "id": 50
+  },
+  "remote": "punctual"
+ },
+ {
+  "slug": "bras-droit-cofondateur-co-ceo-sales-marketing_paris",
+  "name": "Bras droit Cofondateur/ Co-CEO (Sales & Marketing)",
+  "language": "fr",
+  "published_at": "2026-11-15T21:00:00.000+01:00",
+  "reference": "PILOC_e3zWOVm",
+  "organization": {
+   "name": "Piloc",
+   "slug": "piloc",
+   "reference": "q8m95Zy"
+  },
+  "contract_type": "INTERNSHIP",
+  "salary_currency": "EUR",
+  "salary_minimum": 1200,
+  "salary_maximum": null,
+  "salary_period": "monthly",
+  "office": {
+   "city": "Paris",
+   "district": "Paris",
+   "state": "Ile-de-France",
+   "country": "France",
+   "country_code": "FR"
+  },
+  "offices": [
+   {
+    "city": "Paris",
+    "district": "Paris",
+    "state": "Ile-de-France",
+    "country": "France",
+    "country_code": "FR"
+   }
+  ],
+  "profession": {
+   "name": {
+    "fr": null,
+    "en": null,
+    "es": null,
+    "cs": null,
+    "sk": null
+   },
+   "category": {
+    "fr": null,
+    "en": null,
+    "es": null,
+    "cs": null,
+    "sk": null
+   },
+   "id": null
+  },
+  "remote": "punctual"
+ }
+]

@@ -77,3 +77,13 @@ Site officiel des offres des trois fonctions publiques (`app/sources/servicepubl
 - fiche : `GET …/offre-emploi/<slug>/`, JSON-LD `JobPosting` (description, employeur) + « Nature de l'emploi » (titulaires / contractuels). Lue pour les meilleures pistes.
 - le site est parfois lent (délais de 30 s) : un second essai, puis on passe.
 Essai Paris, 7 jours : « Médiateur culturel » 5, « Responsable développement des publics » 12, « Chef de projet » 34, « chargé de communication » 8, « visuel merchandising » 1.
+
+## Station F (branché le 27/11/2026)
+
+Offres des start-up du campus (`app/sources/stationf.py`, bloc `stationf`), pour tous les profils. Site « career site » Welcome Kit : même moteur Algolia que WTTJ (app `CSEKHVMS53`, index `wk_cms_jobs_production_careers`), avec une clé de recherche publique restreinte au site Station F, lue à chaque tournée dans `https://jobs.stationf.co/search` (`input#algolia_api_key`) car elle peut changer.
+- une requête par intitulé : `query`, `aroundLatLng` (centre de la ville) + `aroundRadius` (rayon de l'ami) + `aroundPrecision` égal au rayon (sinon le tri se fait par distance et non par pertinence), 100 résultats ; pas de filtre de date dans l'index : on garde `published_at` dans la fenêtre.
+- conversion par `wttj.convertir` ; lien `https://jobs.stationf.co/companies/<organisation>/jobs/<slug>`.
+- recherche très large : titres filtrés par `texte.titre_proche` (au moins un mot utile commun avec l'intitulé), comme Choisir le service public.
+- fiche : JSON-LD `JobPosting` (à lire avec `strict=False`, retours à la ligne bruts).
+- environ 630 offres, 400 à Paris (L'Oréal et Walter Learning en font un tiers), beaucoup de stages ; environ 60 % sont aussi sur WTTJ (fusionnées par la tournée).
+Essai Paris, 30 jours : « Chef de projet » 2, « chargé de communication » 3 (stages), « chef de projet influence », « visuel merchandising », « médiateur culturel » 0.

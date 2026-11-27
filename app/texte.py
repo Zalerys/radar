@@ -295,6 +295,23 @@ def intitules(p: dict) -> list:
     return out
 
 
+# mots trop généraux pour dire qu'un titre parle du même métier
+_GENERAUX = {"responsable", "chef", "cheffe", "charge", "chargee", "assistant", "assistante", "adjoint", "adjointe",
+             "agent", "directeur", "directrice", "mission", "poste", "service", "stage", "stagiaire"}
+
+
+def _racines(s: str) -> set:
+    return {m[:6] for m in mots(s) if m not in _GENERAUX and len(m) > 2}
+
+
+def titre_proche(titre: str, metier: str) -> bool:
+    """Pour les sites dont la recherche est très large (Choisir le service public, Station F : « visuel
+    merchandising » y remonte des infirmiers ou des développeurs) : le titre partage au moins un mot utile
+    avec l'intitulé cherché (« culturel » / « culturelle »)."""
+    r = _racines(metier)
+    return not r or bool(r & _racines(titre))
+
+
 # mots (début de mot, sans accents) qui signalent un métier de la culture : les sites spécialisés
 # (Profilculture, Emploi Culture Grand Est) ne sont interrogés que pour ces profils
 _CULTURE = re.compile(r"\b(cultur|artist|artistiq|spectacle|theatr|muse[eu]|museal|patrimoin|exposition|galerie|"
