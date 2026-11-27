@@ -52,3 +52,15 @@ Pas utilisés directement : le bot tourne seul la nuit, sans assistant IA pour a
 - JobSpy : github.com/speedyapply/JobSpy (`uvx mcp-jobspy`), non officiel, LinkedIn + Indeed + Glassdoor + HelloWork… ; variantes andrijdavid/jobspy-mcp, borgius/jobspy-mcp-server.
 - Welcome to the Jungle : github.com/clement-igonet/wttj-mcp (non officiel).
 - Apify (payant à l'usage) : acteurs MCP pour WTTJ, HelloWork, APEC, « france-jobs-scraper ».
+
+## Profilculture (branché le 27/11/2026)
+
+Non officiel, sans compte (`app/sources/profilculture.py`, bloc `profilculture` de la config) : site des métiers de la culture et des médias.
+- liste : `GET https://www.profilculture.com/annonce/index/liste/motcle/<mots-séparés-par-des-tirets>/region/<slug>-<n>/page/<N>`, page HTML, 30 cartes `<a class="link_offre">` (titre `h6`, structure + lieu dans `.entity small`, contrat et date `jj/mm/aa` en `<span>` sans classe), les plus récentes d'abord, 2 pages au plus, 3 s entre deux requêtes. Pas de recherche par rayon : on filtre par la région du département de l'ami, le filtre de distance fait le reste. La recherche par mots-clés est large (des postes voisins remontent) : c'est le tri qui choisit.
+- fiche : `GET https://www.profilculture.com/annonce/<slug>-<id>.html`, sections `h4.desc_poste / desc_profil / desc_ets` et `h4.renum` (rémunération). Lue seulement pour les meilleures pistes.
+Essai « chargé de production », Paris, 7 jours : 28 offres ; « chargé de communication », Grand Est : 2.
+
+## Emploi Culture Grand Est (branché le 27/11/2026)
+
+Site WordPress (WP Job Manager) des offres de la culture en Grand Est (`app/sources/emploiculture_ge.py`). Flux RSS public de la recherche : `GET https://emploiculturegrandest.fr/?feed=job_feed&search_keywords=…&posts_per_page=50` ; chaque `<item>` donne titre, lien, date, description complète (`content:encoded`), `job_listing:company`, `job_listing:location` (adresse complète, réduite à « CP Ville »), `job_listing:job_type`. Pas de fiche à lire. Interrogé seulement si la ville de l'ami est dans un département du Grand Est (08, 10, 51, 52, 54, 55, 57, 67, 68, 88).
+Essai « communication », 7 jours : 1 offre (17 sur toute la durée de mise en ligne) : petit volume.

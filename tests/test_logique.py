@@ -23,6 +23,7 @@ from app.sources.hellowork import age_s as hw_age, analyser_fiche as hw_fiche, a
 from app.sources.indeed import convertir as indeed_convertir  # noqa: E402
 from app.sources.francetravail_site import age_s as ft_age, analyser_detail as ft_detail, analyser_recherche as ft_recherche  # noqa: E402
 from app.sources.wttj import convertir as wttj_convertir  # noqa: E402
+from app.sources import emploiculture_ge as ecge, profilculture as pcu  # noqa: E402
 from app.texte import cle_offre, detecter_contrat, intitules, meme_annonce, repartir_metiers, reponse_negative, salaire_max_k  # noqa: E402
 from app.tournee import Tournee, cle_recherche, fusionner, recherches_ami, message, sans_doublons, seuil_ami  # noqa: E402
 
@@ -455,6 +456,64 @@ class AutresSites(unittest.TestCase):
         self.assertEqual(hw_age("il y a 14 heures"), 14 * 3600)
         self.assertEqual(hw_age("il y a 2 jours"), 2 * 86400)
         self.assertIsNone(hw_age("bientôt"))
+
+
+class SitesCulture(unittest.TestCase):
+    """Profilculture (liste HTML + fiche) et Emploi Culture Grand Est (flux RSS)."""
+    MAINTENANT = datetime(2026, 11, 27, 12, 0, tzinfo=ZoneInfo("UTC")).timestamp()
+
+    def test_profilculture_liste(self):
+        offres = pcu.analyser_liste((FIX / "profilculture_liste.html").read_text(encoding="utf-8"), self.MAINTENANT)
+        self.assertEqual(len(offres), 3)
+        o = offres[0]
+        self.assertEqual((o["title"], o["company"], o["location"], o["contract"]),
+                         ("Administrateur.rice", "Théâtre du Soleil", "Paris 12e", "CDD"))
+        self.assertEqual(o["source_id"], "administrateur-rice-502546")
+        self.assertEqual(o["url"], "https://www.profilculture.com/annonce/administrateur-rice-502546.html")
+        self.assertEqual(o["_age"], 36 * 3600)  # publiée le 26/11 (minuit), lue le 27 à midi
+        self.assertEqual(offres[1]["contract"], "CDI")
+        self.assertIsNone(pcu.age_s("bientôt"))
+
+    def test_profilculture_fiche(self):
+        f = pcu.analyser_fiche((FIX / "profilculture_fiche.html").read_text(encoding="utf-8"))
+        self.assertTrue(f["description"].startswith("Description du poste"))
+        self.assertIn("Diogène Productions", f["description"])
+        self.assertEqual(f["contract"], "CDD")
+        self.assertIn("2 000,00 €", f["salary"])
+        self.assertIsNone(pcu.analyser_fiche("<html></html>"))
+
+    def test_profilculture_adresse(self):
+        p = {"metier": "chargé de communication", "ville": {"nom": "Metz", "dep": "57"}}
+        self.assertEqual(pcu.Profilculture.adresse(p, 2), "https://www.profilculture.com/annonce/index/liste/"
+                         "motcle/charg%C3%A9-de-communication/region/grand-est-6/page/2")
+        self.assertEqual(pcu.region({"dep": "75"}), "ile-france-8")
+        self.assertIsNone(pcu.region({}))
+        self.assertEqual(pcu.contrat("Intermittent du spectacle"), "FREELANCE")
+
+    def test_emploiculture_ge(self):
+        offres = ecge.analyser_flux((FIX / "emploiculture_ge_flux.xml").read_text(encoding="utf-8"), self.MAINTENANT)
+        self.assertEqual(len(offres), 2)
+        a, b = offres
+        self.assertEqual((a["source_id"], a["company"], a["location"], a["contract"]),
+                         ("14951926", "Le PréO Scène", "67205 Oberhausbergen", "STAGE"))
+        self.assertGreater(len(a["description"]), 500)
+        self.assertEqual(a["_age"], int(self.MAINTENANT - datetime(2026, 11, 26, 8, 33, 4, tzinfo=ZoneInfo("UTC")).timestamp()))
+        self.assertEqual((b["location"], b["contract"]), ("51100 Reims", "CDD"))
+        self.assertEqual(analyser_lieu(b["location"])[0], "Reims")
+        self.assertEqual(ecge.analyser_flux("pas du xml"), [])
+
+    def test_emploiculture_ge_hors_region(self):
+        class Session:
+            headers = {}
+            appels = 0
+
+            def get(self, *a, **k):
+                Session.appels += 1
+                raise AssertionError("pas d'appel hors Grand Est")
+        s = ecge.EmploiCultureGE({"user_agent": "x"}, session=Session())
+        self.assertEqual(s.chercher({"metier": "régisseur", "ville": {"nom": "Lyon", "dep": "69"}}, 86400), [])
+        self.assertEqual(Session.appels, 0)
+        self.assertTrue(ecge.en_grand_est({"cp": "67000"}))
 
 
 class FranceTravailSiteTest(unittest.TestCase):

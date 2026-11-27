@@ -10,7 +10,8 @@ Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de tes
   Lyon le mercredi ; le rythme suit alors ces jours, dès le premier envoi), contrats, niveau d'expérience, salaire minimum, mots-clés, mots à éviter, niveau d'anglais, autres langues parlées (espagnol, allemand… avec le niveau).
 - `/profil` modifier, `/stop` pause, `/reprendre`, `/supprimer` tout effacer, `/aide`.
 - 7 h 15 : collecte LinkedIn sans compte (requêtes espacées de 15 s)
-  + Indeed (API de l'appli mobile) + Welcome to the Jungle (index Algolia public) + HelloWork (page de recherche),
+  + Indeed (API de l'appli mobile) + Welcome to the Jungle (index Algolia public) + HelloWork (page de recherche)
+  + Profilculture (métiers de la culture, liste filtrée par région) + Emploi Culture Grand Est (flux RSS, seulement pour une ville du Grand Est),
   chaque site activable dans `config/config.json` (`actif`), une panne d'un site n'arrête pas les autres,
   dédoublonnage, filtre dur (contrat, mots à éviter, salaire, distance : lieu géocodé via geo.api.gouv.fr, écarté au-delà du rayon + 5 km), note 0-100 par l'IA : modèle local de la tour (Ollama) d'abord, puis Mistral jusqu'au 20/12/2026 puis Claude
   (date dans `config/config.json` → `ia.mistral_jusqu_au`), l'un relaie l'autre en cas d'échec, repli mots-clés sans clé.
