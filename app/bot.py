@@ -393,8 +393,12 @@ class Bot:
         p = {k: v for k, v in u["profile"].items() if not k.startswith("_")}
         if premiere:
             self.db.maj_user(cid, profile=p, step=None, active=1)
-            intro = ("Profil enregistré ✅ Premières offres demain matin vers 8 h, puis "
-                     + echapper(_rythme_phrase(p)).replace("le lundi", "chaque lundi") + ".")
+            if plusieurs_villes(p):  # chaque ville son jour, dès le premier envoi
+                intro = ("Profil enregistré ✅ Tes offres arriveront vers 8 h, chaque ville son jour : "
+                         + echapper(texte_rythme(p)).replace(" le ", " chaque ") + ".")
+            else:
+                intro = ("Profil enregistré ✅ Premières offres demain matin vers 8 h, puis "
+                         + echapper(_rythme_phrase(p)).replace("le lundi", "chaque lundi") + ".")
         else:
             self.db.maj_user(cid, profile=p, step=None)
             intro = "Profil mis à jour ✅" + ("" if u["active"] else " (envois en pause : /reprendre)")

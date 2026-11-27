@@ -759,17 +759,22 @@ class Planning(unittest.TestCase):
                                              ("Libourne", "Bordeaux")])]
         src = ParVille(li)
         t = Tournee(db, CFG, Secrets({}), linkedin=src, lieux=Geo())
+        # même le premier envoi suit les jours : samedi rien, lundi seulement Lyon
+        self.assertEqual(db.nouveaux(), [])
+        t.collecter("2026-11-28", seulement_nouveaux=True)
+        self.assertEqual(src.requetes, 0)
         t.collecter("2026-11-30")
-        self.assertEqual(src.requetes, 2)
+        self.assertEqual(src.requetes, 1)
         lieux = sorted(db.offre(x["key"])["location"] for x in db.picks(6, "2026-11-30"))
-        self.assertEqual(lieux, ["Mérignac", "Villeurbanne"])  # Libourne : 30 km > 10 + 5
-        # ami déjà servi : mardi rien, mercredi seulement Bordeaux
-        db.set("premier:6", "2026-11-30")
+        self.assertEqual(lieux, ["Villeurbanne"])
+        # mardi rien, mercredi seulement Bordeaux
         t.collecter("2026-12-01")
-        self.assertEqual(src.requetes, 2)
+        self.assertEqual(src.requetes, 1)
         self.assertEqual(db.picks(6, "2026-12-01"), [])
         t.collecter("2026-12-02")
-        self.assertEqual(src.requetes, 3)
+        self.assertEqual(src.requetes, 2)
+        lieux = sorted(db.offre(x["key"])["location"] for x in db.picks(6, "2026-12-02"))
+        self.assertEqual(lieux, ["Mérignac"])  # Libourne : 30 km > 10 + 5
 
     def test_pourquoi_positif(self):
         self.assertEqual(positif("Le métier est bon mais le contrat n'est pas précisé."), "Le métier est bon.")

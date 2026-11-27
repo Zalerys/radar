@@ -7,7 +7,7 @@ Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de tes
 - Inscription réservée : `/start` puis le code d'invitation (ou lien `https://t.me/NOM_DU_BOT?start=CODE`).
 - Profil guidé dans Telegram : métier + 5 autres intitulés, ville + rayon, jusqu'à 4 autres villes, soit 5 villes pour 5 jours (chacune avec son
   rayon et son jour de la semaine : chaque ville n'est cherchée et envoyée que son jour, ex. Paris le lundi,
-  Lyon le mercredi ; le rythme suit alors ces jours ; premier envoi : toutes les villes), contrats, niveau d'expérience, salaire minimum, mots-clés, mots à éviter, niveau d'anglais, autres langues parlées (espagnol, allemand… avec le niveau).
+  Lyon le mercredi ; le rythme suit alors ces jours, dès le premier envoi), contrats, niveau d'expérience, salaire minimum, mots-clés, mots à éviter, niveau d'anglais, autres langues parlées (espagnol, allemand… avec le niveau).
 - `/profil` modifier, `/stop` pause, `/reprendre`, `/supprimer` tout effacer, `/aide`.
 - 7 h 15 : collecte LinkedIn sans compte (requêtes espacées de 15 s)
   + Indeed (API de l'appli mobile) + Welcome to the Jungle (index Algolia public) + HelloWork (page de recherche),

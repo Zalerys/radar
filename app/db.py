@@ -112,9 +112,12 @@ class DB:
         return out
 
     def nouveaux(self):
-        """Amis au profil complet qui n'ont encore reçu aucun message du matin."""
+        """Amis au profil complet qui n'ont encore reçu aucun message du matin (servis dès le lendemain).
+        Un ami à plusieurs villes n'en fait pas partie : même son premier message attend le jour d'une de ses villes."""
+        from .texte import plusieurs_villes
         return [u for u in self.amis_actifs()
-                if u["profile"].get("metier") and u["profile"].get("ville") and self.get(f"premier:{u['chat_id']}") is None]
+                if u["profile"].get("metier") and u["profile"].get("ville") and self.get(f"premier:{u['chat_id']}") is None
+                and not plusieurs_villes(u["profile"])]
 
     # --- offres ---
     def enregistrer_offre(self, o: dict, search_key: str):
