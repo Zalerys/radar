@@ -39,7 +39,7 @@ def recherches_ami(p: dict, jsem: int | None = None) -> list:
 # code de source -> nom affiché sous chaque offre
 NOMS_SOURCES = {"linkedin": "LinkedIn", "francetravail": "France Travail", "indeed": "Indeed",
                 "wttj": "Welcome to the Jungle", "hellowork": "HelloWork", "profilculture": "Profilculture",
-                "emploiculture_ge": "Emploi Culture Grand Est"}
+                "emploiculture_ge": "Emploi Culture Grand Est", "servicepublic": "Choisir le service public"}
 
 
 def fusionner(offres: list) -> list:

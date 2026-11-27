@@ -527,6 +527,45 @@ class SitesCulture(unittest.TestCase):
         self.assertTrue(ecge.en_grand_est({"cp": "67000"}))
 
 
+class ServicePublicTest(unittest.TestCase):
+    MAINTENANT = datetime(2026, 11, 27, 12, 0, tzinfo=ZoneInfo("UTC")).timestamp()
+
+    def test_liste(self):
+        from app.sources import servicepublic as sp
+        offres = sp.analyser_liste((FIX / "servicepublic_liste.html").read_text(encoding="utf-8"), self.MAINTENANT)
+        self.assertEqual(len(offres), 4)
+        a = offres[1]
+        self.assertEqual((a["title"], a["company"], a["location"]),
+                         ("Chargé des publics (CDD) H/F", "Centre des Monuments Nationaux (CMN)", "Paris"))
+        self.assertEqual(a["url"], "https://choisirleservicepublic.gouv.fr/offre-emploi/charge-des-publics-cdd-hf-reference-CMN_2026-426/")
+        self.assertEqual(a["_age"], 60 * 3600)  # en ligne depuis le 25/11, lue le 27 à midi
+        m = offres[3]  # employeur « Communes » : le vrai nom est en fin de titre
+        self.assertEqual((m["title"], m["company"]),
+                         ("Adjoint de bibliothèque - Section jeunesse et médiation culturelle h/f", "Mairie du VESINET"))
+        self.assertIsNone(analyser_lieu(m["location"]))  # « Yvelines (78) » : vague, l'offre reste
+        self.assertEqual(analyser_lieu("Vienne (38)")[0], "Vienne")
+
+    def test_fiche(self):
+        from app.sources import servicepublic as sp
+        f = sp.analyser_fiche((FIX / "servicepublic_fiche.html").read_text(encoding="utf-8"))
+        self.assertTrue(f["description"].startswith("Emploi ouvert aux titulaires et aux contractuels"))
+        self.assertIn("Paris Musées", f["description"])
+        self.assertIsNone(sp.analyser_fiche("<html></html>"))
+
+    def test_recherche(self):
+        from app.sources import servicepublic as sp
+        p = {"metier": "Médiateur culturel", "ville": {"nom": "Montreuil", "dep": "93"}}
+        self.assertEqual(sp.ServicePublic.adresse(p, 7 * 86400),
+                         "https://choisirleservicepublic.gouv.fr/nos-offres/filtres/mot-cles/M%C3%A9diateur%20culturel/"
+                         "localisation/284-283-286-287/date-de-publication/7_derniers_jours/")
+        self.assertIn("localisation/236/date-de-publication/dernieres_48_heures/page/2/",
+                      sp.ServicePublic.adresse({"metier": "x", "ville": {"cp": "67000"}}, 86400, 2))
+        self.assertIsNone(sp.ServicePublic.adresse({"metier": "x", "ville": {}}, 86400))
+        self.assertTrue(sp.proche("Chargé de mission médiation culturelle", "Médiateur culturel"))
+        self.assertFalse(sp.proche("Infirmier - Suppléance F/H", "visuel merchandising"))
+        self.assertFalse(sp.proche("Chef du bureau des marchés", "Chef de projet"))
+
+
 class FranceTravailSiteTest(unittest.TestCase):
     """Site public candidat.francetravail.fr (l'API officielle a été retirée)."""
 

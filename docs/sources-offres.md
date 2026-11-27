@@ -66,3 +66,14 @@ Site WordPress (WP Job Manager) des offres de la culture en Grand Est (`app/sour
 Essai « communication », 7 jours : 1 offre (17 sur toute la durée de mise en ligne) : petit volume.
 
 Les deux sites culture ne sont interrogés que pour un profil de la culture : `texte.profil_culture` cherche dans le métier, les autres intitulés et les mots-clés des mots comme culturel, spectacle, théâtre, musée, patrimoine, régisseur, billetterie, publics… (au 27/11 : Zoé oui, Léa non).
+
+## Choisir le service public (branché le 27/11/2026)
+
+Site officiel des offres des trois fonctions publiques (`app/sources/servicepublic.py`, bloc `servicepublic`), pages publiques sans compte, pour tous les profils.
+- liste : `GET https://choisirleservicepublic.gouv.fr/nos-offres/filtres/mot-cles/<intitulé>/localisation/<id>[-<id>…]/date-de-publication/<dernieres_48_heures|7_derniers_jours|14_derniers_jours>/[page/N/]`, 20 cartes par page (`.fr-card__title`, champs `sr-only` Localisation / Employeur, « En ligne depuis le … »), 3 pages au plus, 3 s entre deux requêtes ; 404 = aucune offre. Les identifiants de département sont dans `LOCALISATION` (lus dans le formulaire). Paris et la petite couronne (75, 92, 93, 94) sont cherchés ensemble.
+- la recherche par mots-clés est très large (« visuel merchandising » remonte des infirmiers) : on ne garde que les titres qui partagent un mot utile avec l'intitulé (`proche`).
+- lieu : « Paris » ou « Département (NN) » ; un département seul est jugé vague par `geo.analyser_lieu` (l'offre reste, sans distance).
+- employeur parfois réduit à « Communes » : le nom est alors pris en fin de titre (« … - Mairie du Vésinet »).
+- fiche : `GET …/offre-emploi/<slug>/`, JSON-LD `JobPosting` (description, employeur) + « Nature de l'emploi » (titulaires / contractuels). Lue pour les meilleures pistes.
+- le site est parfois lent (délais de 30 s) : un second essai, puis on passe.
+Essai Paris, 7 jours : « Médiateur culturel » 5, « Responsable développement des publics » 12, « Chef de projet » 34, « chargé de communication » 8, « visuel merchandising » 1.
