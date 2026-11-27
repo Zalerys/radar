@@ -8,7 +8,8 @@ import re
 
 from .ia import NOMS, demander
 from .journal import log
-from .texte import CONTRATS, LANGUES, NIVEAUX, detecter_contrat, intitules, mots, norm, salaire_max_k
+from .texte import CONTRATS, LANGUES, NIVEAUX, detecter_contrat, intitules, mots, norm, salaire_max_k, \
+    texte_lieux
 
 
 def contrat_offre(o: dict) -> str:
@@ -46,7 +47,7 @@ def eliminee(o: dict, p: dict):
     if smin and smax and smax < smin * 0.9:
         return f"salaire {smax} k€"
     km = o.get("km")  # posé par la tournée (geo.Lieux) ; None = lieu inconnu ou vague, l'offre reste
-    if km is not None and km > rayon_max(p):
+    if km is not None and km > rayon_max(p, o):
         return f"à {km} km"
     return None
 
@@ -54,8 +55,10 @@ def eliminee(o: dict, p: dict):
 MARGE_KM = 5  # distances prises de centre de commune à centre de commune (Paris fait ~10 km de large)
 
 
-def rayon_max(p: dict) -> int:
-    return int(p.get("rayon") or 20) + MARGE_KM
+def rayon_max(p: dict, o: dict | None = None) -> int:
+    """Distance maximale admise ; o['rayon_ami'] = rayon de la ville de l'ami la plus proche de l'offre."""
+    r = (o or {}).get("rayon_ami") or p.get("rayon") or 20
+    return int(r) + MARGE_KM
 
 
 def positif(phrase: str) -> str:
@@ -257,7 +260,7 @@ def _profil_texte(p: dict) -> str:
                                   "courant": "anglais courant", "bilingue": "anglais bilingue"}.get(
             p.get("anglais") or "", "anglais non précisé")
         + ("".join(f", {l} {n}" for l, n in p["langues"].items()) if p.get("langues") else " ; aucune autre langue"),
-        f"Ville : {p.get('ville', {}).get('nom')} (rayon {p.get('rayon') or 20} km)",
+        ("Villes (au choix, chacune avec son rayon) : " if p.get("lieux") else "Ville : ") + texte_lieux(p),
         "Contrats : " + (", ".join(CONTRATS[c] for c in p.get("contrats") or []) or "tous"),
         f"Salaire minimum : {p['salaire']} k€ brut/an" if p.get("salaire") else "Salaire minimum : non précisé",
         "Mots-clés : " + (", ".join(p.get("mots") or []) or "aucun"),

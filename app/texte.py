@@ -233,6 +233,25 @@ def html_vers_texte(s: str) -> str:
     return s.strip()
 
 
+LIEUX_MAX = 2  # villes en plus de la ville principale (chacune multiplie les recherches)
+
+
+def lieux_ami(p: dict) -> list:
+    """[(ville, rayon)] : la ville principale du profil d'abord, puis les autres villes choisies."""
+    out = []
+    if p.get("ville"):
+        out.append((p["ville"], int(p.get("rayon") or 20)))
+    for l in list(p.get("lieux") or [])[:LIEUX_MAX]:
+        if l.get("ville"):
+            out.append((l["ville"], int(l.get("rayon") or 20)))
+    return out
+
+
+def texte_lieux(p: dict) -> str:
+    """« Paris (10 km), Lyon (20 km) »."""
+    return ", ".join(f"{v.get('nom')} ({r} km)" for v, r in lieux_ami(p))
+
+
 def intitules(p: dict) -> list:
     """Métier + autres intitulés du profil, sans doublon, métier en premier."""
     out, vus = [], set()

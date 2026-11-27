@@ -144,11 +144,14 @@ class DB:
                            (source, source_id)))
 
     def candidats(self, chat_id, search_key, depuis):
+        """Offres vues par une recherche (ou une liste de recherches : une par ville de l'ami), sans doublon."""
+        cles = [search_key] if isinstance(search_key, str) else list(search_key)
+        marques = ",".join("?" * len(cles))
         return self.q(
-            "SELECT o.* FROM offers o JOIN offer_search s ON s.key=o.key"
-            " WHERE s.search_key=? AND s.seen_at>=?"
+            "SELECT DISTINCT o.* FROM offers o JOIN offer_search s ON s.key=o.key"
+            f" WHERE s.search_key IN ({marques}) AND s.seen_at>=?"
             " AND o.key NOT IN (SELECT key FROM sent WHERE chat_id=?)",
-            (search_key, depuis, chat_id))
+            (*cles, depuis, chat_id))
 
     def cles_envoyees(self, chat_id) -> list:
         """Historique complet (jamais purgé) des annonces déjà envoyées à cet ami."""

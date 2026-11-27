@@ -4,16 +4,16 @@ import re
 
 from .journal import log
 from .telegram import TelegramErreur
-from .texte import (ANGLAIS, AUTRES_MAX, CONTRATS, FREQUENCES, NIVEAUX, echapper, frequence, lire_langues,
+from .texte import (ANGLAIS, AUTRES_MAX, CONTRATS, FREQUENCES, LIEUX_MAX, NIVEAUX, echapper, frequence, lire_langues,
                     repartir_metiers, reponse_negative,
-                    liste_mots, texte_langues)
+                    liste_mots, texte_langues, texte_lieux)
 
 RAYONS = [10, 20, 30, 50, 100]
 ESSAIS_MAX = 5
-ORDRE = ["metier", "autres", "ville", "rayon", "contrats", "niveau", "salaire", "mots", "exclus", "anglais", "langues",
-         "frequence"]
-TEXTE_LIBRE = ("metier", "autres", "ville", "salaire", "mots", "exclus", "langues")
-A_BOUTONS = ("rayon", "contrats", "niveau", "anglais", "frequence")
+ORDRE = ["metier", "autres", "ville", "rayon", "lieux", "contrats", "niveau", "salaire", "mots", "exclus", "anglais",
+         "langues", "frequence"]
+TEXTE_LIBRE = ("metier", "autres", "ville", "lieu_ville", "salaire", "mots", "exclus", "langues")
+A_BOUTONS = ("rayon", "lieux", "lieu_rayon", "contrats", "niveau", "anglais", "frequence")
 LIBELLES = {
     "metier": "Métier",
     "autres": "Autres noms",
@@ -22,6 +22,7 @@ LIBELLES = {
     "langues": "Autres langues",
     "ville": "Ville",
     "rayon": "Rayon",
+    "lieux": "Autres villes",
     "contrats": "Contrat",
     "salaire": "Salaire min.",
     "mots": "Mots-clés",
@@ -43,6 +44,12 @@ def code_valide(propose: str, attendu: str) -> bool:
     return bool(b) and hmac.compare_digest(a, b)
 
 
+def _meme_ville(a: dict, b: dict) -> bool:
+    if a.get("insee") and b.get("insee"):
+        return a["insee"] == b["insee"]
+    return bool(a.get("nom")) and (a.get("nom") or "").strip().lower() == (b.get("nom") or "").strip().lower()
+
+
 def resume_profil(p: dict) -> str:
     def val(champ):
         v = p.get(champ)
@@ -50,6 +57,8 @@ def resume_profil(p: dict) -> str:
             return echapper(v["nom"]) if v else "—"
         if champ == "rayon":
             return f"{v} km" if v else "—"
+        if champ == "lieux":
+            return echapper(texte_lieux({"lieux": v})) if v else "—"
         if champ == "contrats":
             return ", ".join(CONTRATS[c] for c in v) if v else "tous"
         if champ == "salaire":
@@ -111,6 +120,8 @@ class Bot:
         etape = u["step"] or ""
         if etape.startswith("ville_choix"):
             etape = "ville"
+        elif etape == "lieu_choix":
+            etape = "lieu_ville"
         if etape in TEXTE_LIBRE:
             return self._reponse(u, etape, texte)
         if etape in A_BOUTONS:
@@ -218,6 +229,23 @@ class Bot:
         elif champ == "rayon":
             self._envoyer(cid, "Jusqu'à quelle <b>distance</b> de cette ville ?",
                           [[{"text": f"{r} km", "callback_data": f"rayon:{r}"} for r in RAYONS]])
+        elif champ == "lieux":
+            lieux = p.get("lieux") or []
+            boutons = []
+            if len(lieux) < LIEUX_MAX:
+                boutons.append([{"text": "➕ Ajouter une ville", "callback_data": "lx:add"}])
+            if lieux:
+                boutons.append([{"text": "Retirer les autres villes", "callback_data": "lx:vider"}])
+            boutons.append([{"text": "C'est tout" if lieux else "Non, juste celle-là", "callback_data": "lx:ok"}])
+            deja = f"\nPour l'instant : {echapper(texte_lieux(p))}." if p.get("ville") else ""
+            self._envoyer(cid, f"Veux-tu aussi chercher <b>dans d'autres villes</b> ? (jusqu'à {LIEUX_MAX} en plus, "
+                               f"chacune avec sa distance){deja}", boutons)
+        elif champ == "lieu_ville":
+            self._envoyer(cid, "Quelle <b>autre ville</b> ?")
+        elif champ == "lieu_rayon":
+            nom = echapper(((p.get("_lieu") or {}).get("nom")) or "cette ville")
+            self._envoyer(cid, f"Jusqu'à quelle <b>distance</b> de {nom} ?",
+                          [[{"text": f"{r} km", "callback_data": f"lrayon:{r}"} for r in RAYONS]])
         elif champ == "contrats":
             self.db.maj_user(cid, profile={**p, "_choix": list(p.get("contrats") or [])})
             self._envoyer(cid, "Quels <b>contrats</b> ? Coche puis valide (rien de coché = tous).",
@@ -256,6 +284,8 @@ class Bot:
             p["metier"], p["autres"] = repartir_metiers(texte, p.get("autres"))
         elif champ == "ville":
             return self._ville(u, texte)
+        elif champ == "lieu_ville":
+            return self._ville(u, texte, autre=True)
         elif champ == "salaire":
             m = re.search(r"\d+(?:[.,]\d+)?", texte.replace(" ", ""))
             if not m:
@@ -279,7 +309,8 @@ class Bot:
             p["langues"] = dict(list(langues.items())[:6])
         self._fin_champ(cid, p, champ)
 
-    def _ville(self, u, texte):
+    def _ville(self, u, texte, autre=False):
+        """Ville principale (autre=False) ou une des autres villes de recherche (autre=True)."""
         cid = u["chat_id"]
         try:
             trouvees = self.geo(texte) if self.geo else []
@@ -288,13 +319,16 @@ class Bot:
             trouvees = None
         if trouvees is None:
             p = u["profile"]
-            p["ville"] = {"nom": texte[:60], "insee": "", "cp": "", "dep": ""}
+            v = {"nom": texte[:60], "insee": "", "cp": "", "dep": ""}
+            if autre:
+                return self._garder_lieu(cid, p, v)
+            p["ville"] = v
             return self._fin_champ(cid, p, "ville")
         if not trouvees:
             return self._envoyer(cid, "Je ne trouve pas cette commune. Essaie l'orthographe exacte (ex. « Lyon »).")
         p = u["profile"]
         p["_villes"] = trouvees
-        self.db.maj_user(cid, profile=p, step="ville_choix")
+        self.db.maj_user(cid, profile=p, step="lieu_choix" if autre else "ville_choix")
         if len(trouvees) == 1:
             return self._choisir_ville(cid, 0)
         boutons = [[{"text": f"{v['nom']} ({v['dep']})", "callback_data": f"ville:{i}"}] for i, v in enumerate(trouvees)]
@@ -303,11 +337,25 @@ class Bot:
     def _choisir_ville(self, cid, i):
         u = self.db.user(cid)
         p = u["profile"]
+        autre = u["step"] == "lieu_choix"
         villes = p.pop("_villes", None) or []
         if i >= len(villes):
-            return self._demander(cid, "ville", p.get("_suite", True))
+            return self._demander(cid, "lieu_ville" if autre else "ville", p.get("_suite", True))
+        if autre:
+            return self._garder_lieu(cid, p, villes[i])
         p["ville"] = villes[i]
         self._fin_champ(cid, p, "ville")
+
+    def _garder_lieu(self, cid, p, ville):
+        """Autre ville choisie : on refuse un doublon, sinon on demande sa distance."""
+        deja = [p.get("ville") or {}] + [l.get("ville") or {} for l in p.get("lieux") or []]
+        if any(_meme_ville(ville, d) for d in deja):
+            self.db.maj_user(cid, profile=p)
+            self._envoyer(cid, f"{echapper(ville['nom'])} est déjà dans ta recherche.")
+            return self._demander(cid, "lieux", p.get("_suite", True))
+        p["_lieu"] = ville
+        self.db.maj_user(cid, profile=p)
+        self._demander(cid, "lieu_rayon", p.get("_suite", True))
 
     def _fin_champ(self, cid, p, champ):
         suite = p.get("_suite", True)
@@ -362,8 +410,24 @@ class Bot:
         if genre == "frq" and u["step"] == "frequence" and val.isdigit() and int(val) in FREQUENCES:
             p["frequence"] = int(val)
             return self._fin_champ(cid, p, "frequence")
-        if genre == "ville" and u["step"] == "ville_choix" and val.isdigit():
+        if genre == "ville" and u["step"] in ("ville_choix", "lieu_choix") and val.isdigit():
             return self._choisir_ville(cid, int(val))
+        if genre == "lx" and u["step"] == "lieux":
+            if val == "add" and len(p.get("lieux") or []) < LIEUX_MAX:
+                return self._demander(cid, "lieu_ville", p.get("_suite", True))
+            if val == "vider":
+                p["lieux"] = []
+                self.db.maj_user(cid, profile=p)
+                return self._demander(cid, "lieux", p.get("_suite", True))
+            if val == "ok":
+                p["lieux"] = list(p.get("lieux") or [])
+                return self._fin_champ(cid, p, "lieux")
+        if genre == "lrayon" and u["step"] == "lieu_rayon" and val.isdigit() and p.get("_lieu"):
+            p["lieux"] = list(p.get("lieux") or []) + [{"ville": p.pop("_lieu"), "rayon": int(val)}]
+            if len(p["lieux"]) >= LIEUX_MAX:  # plus de place : question suivante
+                return self._fin_champ(cid, p, "lieux")
+            self.db.maj_user(cid, profile=p)
+            return self._demander(cid, "lieux", p.get("_suite", True))
         if genre == "ct" and u["step"] == "contrats":
             choix = list(p.get("_choix") or [])
             if val == "ok":

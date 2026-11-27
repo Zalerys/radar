@@ -5,16 +5,31 @@ from datetime import date, datetime
 from .ia import NOMS, joignable, ordre
 from .journal import log
 from .score import classer, rayon_max
-from .texte import CONTRATS, echapper, intitules, jours_ami, meme_annonce, norm, salaire_max_k
+from .texte import CONTRATS, echapper, intitules, jours_ami, lieux_ami, meme_annonce, norm, \
+    salaire_max_k, texte_lieux
 
 FENETRE_MAX_S = 80 * 3600  # le lundi on rattrape le week-end, jamais plus de ~3 jours
 FENETRE_NOUVEAU_S = 7 * 24 * 3600  # première recherche d'un profil : la dernière semaine d'offres
 
 
 def cle_recherche(p: dict) -> str:
+    """Clé d'une recherche sur la ville principale du profil (une seule ville)."""
     v = p.get("ville") or {}
     return "|".join([",".join(sorted(norm(t) for t in intitules(p))), v.get("insee") or norm(v.get("nom")), str(p.get("rayon") or 20),
                      ",".join(sorted(p.get("contrats") or []))])
+
+
+def recherches_ami(p: dict) -> list:
+    """[(clé, profil réduit à une ville)] : une recherche par ville de l'ami (principale puis autres villes).
+    La ville principale garde la même clé qu'avant l'ajout des autres villes."""
+    out, vues = [], set()
+    for ville, rayon in lieux_ami(p):
+        q = {**p, "ville": ville, "rayon": rayon, "lieux": []}
+        ck = cle_recherche(q)
+        if ck not in vues:
+            vues.add(ck)
+            out.append((ck, q))
+    return out
 
 
 # code de source -> nom affiché sous chaque offre
@@ -63,16 +78,27 @@ class Tournee:
         self.lieux = lieux  # geo.Lieux : distance offre-ami pour écarter ce qui sort du rayon (None = pas de filtre)
 
     def distances(self, cands: list, p: dict) -> list:
-        """Pose o['km'] sur chaque offre quand le lieu est connu (lu par score.eliminee et l'IA)."""
-        insee = (p.get("ville") or {}).get("insee")
-        if not (self.lieux and insee):
+        """Pose o['km'] (distance à la ville de l'ami qui convient le mieux) et o['rayon_ami'] (rayon choisi
+        pour cette ville) quand le lieu est connu (lus par score.eliminee et l'IA)."""
+        villes = lieux_ami(p)
+        # une ville sans code INSEE (géocodage en panne à l'inscription) : pas de filtre de distance
+        if not (self.lieux and villes and all(v.get("insee") for v, _ in villes)):
             return cands
         for o in cands:
-            try:
-                o["km"] = self.lieux.distance(o.get("location") or "", insee)
-            except Exception as e:  # le géocodage ne doit jamais bloquer l'envoi
-                log("  Distance inconnue :", type(e).__name__)
-                o["km"] = None
+            o["km"], o["rayon_ami"] = None, None
+            meilleur = None
+            for v, rayon in villes:
+                try:
+                    km = self.lieux.distance(o.get("location") or "", v["insee"])
+                except Exception as e:  # le géocodage ne doit jamais bloquer l'envoi
+                    log("  Distance inconnue :", type(e).__name__)
+                    km = None
+                if km is None:
+                    continue
+                if meilleur is None or km - rayon < meilleur[0] - meilleur[1]:
+                    meilleur = (km, rayon)
+            if meilleur:
+                o["km"], o["rayon_ami"] = meilleur
         return cands
 
     def lecteurs_fiche(self) -> dict:
@@ -102,13 +128,15 @@ class Tournee:
             return
         recherches = {}
         for u in amis:
-            recherches.setdefault(cle_recherche(u["profile"]), u["profile"])
+            for ck, q in recherches_ami(u["profile"]):
+                recherches.setdefault(ck, q)
         log(f"Collecte {jour} : {len(amis)} ami(s){' nouveau(x)' if seulement_nouveaux else ''}, "
             f"{len(recherches)} recherche(s)")
 
         for ck, p in recherches.items():
             fenetre = self.fenetre_s(debut, ck)
-            log(f"  Recherche sur {fenetre // 3600} h")
+            log(f"  Recherche sur {fenetre // 3600} h autour de {(p.get('ville') or {}).get('nom')}"
+                f" ({p.get('rayon') or 20} km)")
             lot = []
             for nom in intitules(p):  # une recherche par intitulé (métier + autres noms)
                 q = {**p, "metier": nom}
@@ -149,7 +177,8 @@ class Tournee:
         neufs = {n["chat_id"] for n in self.db.nouveaux()}
         amis = [u for u in amis if u["chat_id"] in neufs or jsem in jours_ami(u["profile"])]
         for u in amis:
-            ck = cle_recherche(u["profile"])
+            ck = [c for c, _ in recherches_ami(u["profile"])]  # une recherche par ville de l'ami
+            ck_fiche = ck[0]
             # depuis le dernier tri de cet ami : un envoi espacé regroupe les jours sautés
             depuis = min(debut, float(self.db.get(f"tri:fin:{u['chat_id']}", 0) or 0) or debut - FENETRE_NOUVEAU_S)
             self.db.set(f"tri:fin:{u['chat_id']}", debut)
@@ -169,16 +198,16 @@ class Tournee:
                     if f and f["description"]:
                         o.update(description=f["description"], contract=f["contract"] or o["contract"],
                                  salary=o.get("salary") or f.get("salary"))
-                        self.db.enregistrer_offre(o, ck)
+                        self.db.enregistrer_offre(o, ck_fiche)
                 cands = self.db.candidats(u["chat_id"], ck, depuis)
             avant = len(cands)
             cands = sans_doublons(cands, self.db.cles_envoyees(u["chat_id"]))
             if len(cands) < avant:
                 log(f"  {avant - len(cands)} doublon(s) écarté(s) (déjà envoyées ou même annonce sur 2 sites)")
             cands = self.distances(cands, u["profile"])
-            loin = [o for o in cands if o.get("km") is not None and o["km"] > rayon_max(u["profile"])]
+            loin = [o for o in cands if o.get("km") is not None and o["km"] > rayon_max(u["profile"], o)]
             if loin:
-                log(f"  {len(loin)} offre(s) hors du rayon de {u['profile'].get('rayon') or 20} km écartée(s)")
+                log(f"  {len(loin)} offre(s) hors du rayon ({texte_lieux(u['profile'])}) écartée(s)")
             classes = classer(cands, u["profile"], ordre_ia, self.cfg, self.session)
             ia = any(x["ia"] for x in classes)
             seuil = seuil_ami(self.cfg, u["chat_id"], ia)

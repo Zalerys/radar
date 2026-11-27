@@ -24,7 +24,7 @@ from app.sources.indeed import convertir as indeed_convertir  # noqa: E402
 from app.sources.francetravail_site import age_s as ft_age, analyser_detail as ft_detail, analyser_recherche as ft_recherche  # noqa: E402
 from app.sources.wttj import convertir as wttj_convertir  # noqa: E402
 from app.texte import cle_offre, detecter_contrat, intitules, meme_annonce, repartir_metiers, reponse_negative, salaire_max_k  # noqa: E402
-from app.tournee import Tournee, cle_recherche, fusionner, message, sans_doublons, seuil_ami  # noqa: E402
+from app.tournee import Tournee, cle_recherche, fusionner, recherches_ami, message, sans_doublons, seuil_ami  # noqa: E402
 
 FIX = RACINE / "tests" / "fixtures"
 CFG = charger_config()
@@ -296,6 +296,8 @@ class Conversation(unittest.TestCase):
         self.b.traiter(msg(2, "Intégrateur web, développeur front, dev fullstack"))
         self.b.traiter(msg(2, "lyon"))
         self.b.traiter(bouton(2, "rayon:30"))
+        self.assertEqual(self.db.user(2)["step"], "lieux")
+        self.b.traiter(bouton(2, "lx:ok"))  # pas d'autre ville
         self.b.traiter(bouton(2, "ct:CDI"))
         self.b.traiter(bouton(2, "ct:CDD"))
         self.b.traiter(bouton(2, "ct:CDD"))
@@ -351,6 +353,48 @@ class Conversation(unittest.TestCase):
         self.b.traiter(msg(2, "/supprimer"))
         self.b.traiter(bouton(2, "del:oui"))
         self.assertIsNone(self.db.user(2))
+
+    def test_autres_villes(self):
+        communes = {
+            "lyon": [{"nom": "Lyon", "insee": "69123", "cp": "69001", "dep": "69"}],
+            "bordeaux": [{"nom": "Bordeaux", "insee": "33063", "cp": "33000", "dep": "33"}],
+            "saint-denis": [{"nom": "Saint-Denis", "insee": "93066", "cp": "93200", "dep": "93"},
+                            {"nom": "Saint-Denis", "insee": "97411", "cp": "97400", "dep": "974"}],
+        }
+        self.b.geo = lambda nom: communes.get(nom.lower(), [])
+        self.b.traiter(msg(3, "/start SOLEIL42"))
+        self.b.traiter(msg(3, "Comptable"))
+        self.b.traiter(bouton(3, "skip:autres"))
+        self.b.traiter(msg(3, "Lyon"))
+        self.b.traiter(bouton(3, "rayon:10"))
+        self.assertIn("Lyon (10 km)", self.tg.envois[-1][1])
+        self.b.traiter(bouton(3, "lx:add"))
+        self.assertEqual(self.db.user(3)["step"], "lieu_ville")
+        self.b.traiter(msg(3, "lyon"))  # déjà la ville principale : refusée
+        self.assertIn("déjà dans ta recherche", self.tg.envois[-2][1])
+        self.assertEqual(self.db.user(3)["step"], "lieux")
+        self.b.traiter(bouton(3, "lx:add"))
+        self.b.traiter(msg(3, "Bordeaux"))
+        self.assertEqual(self.db.user(3)["step"], "lieu_rayon")
+        self.b.traiter(bouton(3, "lrayon:20"))
+        self.assertEqual(self.db.user(3)["step"], "lieux")  # une place reste
+        self.b.traiter(bouton(3, "lx:add"))
+        self.b.traiter(msg(3, "Saint-Denis"))  # homonymes : choix
+        self.assertEqual(self.db.user(3)["step"], "lieu_choix")
+        self.b.traiter(bouton(3, "ville:0"))
+        self.b.traiter(bouton(3, "lrayon:30"))
+        u = self.db.user(3)
+        self.assertEqual(u["step"], "contrats")  # 2 autres villes : question suivante
+        self.assertEqual([(l["ville"]["insee"], l["rayon"]) for l in u["profile"]["lieux"]],
+                         [("33063", 20), ("93066", 30)])
+        self.assertNotIn("_lieu", u["profile"])
+        # retirer depuis /profil
+        self.b.traiter(bouton(3, "edit:lieux"))
+        self.b.traiter(bouton(3, "lx:vider"))
+        self.b.traiter(bouton(3, "lx:ok"))
+        u = self.db.user(3)
+        self.assertEqual(u["profile"]["lieux"], [])
+        self.assertIsNone(u["step"])
 
 
 class FauteSource:
@@ -653,6 +697,43 @@ class Planning(unittest.TestCase):
         t.collecter("2026-11-30")
         lieux = sorted(db.offre(x["key"])["location"] for x in db.picks(5, "2026-11-30"))
         self.assertEqual(lieux, ["France", "Villeurbanne"])
+
+    def test_plusieurs_villes(self):
+        """Lyon 20 km + Bordeaux 10 km : une recherche par ville, chaque offre jugée sur la ville la plus favorable."""
+        p = {**PROFIL, "lieux": [{"ville": {"nom": "Bordeaux", "insee": "33063", "cp": "33000", "dep": "33"},
+                                  "rayon": 10}]}
+        rs = recherches_ami(p)
+        self.assertEqual(len(rs), 2)
+        self.assertEqual(rs[0][0], cle_recherche(PROFIL))  # la ville principale garde sa clé
+        self.assertEqual((rs[1][1]["ville"]["nom"], rs[1][1]["rayon"]), ("Bordeaux", 10))
+
+        class Geo:
+            D = {("Villeurbanne", "69123"): 4, ("Villeurbanne", "33063"): 550,
+                 ("Mérignac", "69123"): 550, ("Mérignac", "33063"): 8,
+                 ("Libourne", "69123"): 520, ("Libourne", "33063"): 30}
+
+            def distance(self, lieu, insee):
+                return self.D.get((lieu, insee))
+
+        class ParVille(FauteSource):  # renvoie les offres de la ville cherchée
+            def chercher(self, q, fenetre):
+                self.requetes += 1
+                return [o for o in self.offres if o["_ville"] == q["ville"]["nom"]]
+
+        db = DB(":memory:")
+        db.user_ou_nouveau(6, "Max")
+        db.maj_user(6, invited=1, active=1, profile=p)
+        li = [{**offre(title="Développeur web React", source_id=str(i), location=lieu, company=f"E{i}",
+                       description="React et Node", contract="CDI",
+                       key=cle_offre(f"E{i}", "Développeur web React", lieu)), "_ville": v}
+              for i, (lieu, v) in enumerate([("Villeurbanne", "Lyon"), ("Mérignac", "Bordeaux"),
+                                             ("Libourne", "Bordeaux")])]
+        src = ParVille(li)
+        t = Tournee(db, CFG, Secrets({}), linkedin=src, lieux=Geo())
+        t.collecter("2026-11-30")
+        self.assertEqual(src.requetes, 2)
+        lieux = sorted(db.offre(x["key"])["location"] for x in db.picks(6, "2026-11-30"))
+        self.assertEqual(lieux, ["Mérignac", "Villeurbanne"])  # Libourne : 30 km > 10 + 5
 
     def test_pourquoi_positif(self):
         self.assertEqual(positif("Le métier est bon mais le contrat n'est pas précisé."), "Le métier est bon.")
