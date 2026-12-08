@@ -954,6 +954,20 @@ class Planning(unittest.TestCase):
         self.assertEqual(seuil_ami(cfg, 7, False), 40)
         self.assertEqual(seuil_ami({"seuil": 60, "seuil_mots": 40}, 42, True), 60)
 
+    def test_config_locale_fusionnee(self):
+        import tempfile
+        from app.config import charger_config
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d) / "config.json"
+            base.write_text(json.dumps({"seuil": 60, "ia": {"local": {"modele": "m", "delai_s": 300}}}), encoding="utf-8")
+            self.assertNotIn("seuils_amis", charger_config(base))  # pas de fichier local : config seule
+            (Path(d) / "config.local.json").write_text(json.dumps(
+                {"seuils_amis": {"42": 50}, "ia": {"local": {"url": "http://x:1"}}}), encoding="utf-8")
+            cfg = charger_config(base)
+        self.assertEqual(cfg["seuils_amis"], {"42": 50})
+        self.assertEqual(cfg["ia"]["local"], {"modele": "m", "delai_s": 300, "url": "http://x:1"})  # fusion profonde
+        self.assertEqual(cfg["seuil"], 60)
+
     def test_message_echappe(self):
         u = {"first_name": "<Léa>"}
         txt = message(u, [{**offre(title="Dev <script>", contract="CDI", salary="45 k€"), "why": "a & b"}])

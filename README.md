@@ -30,7 +30,8 @@ Inspiration : github.com/MadsLorentzen/ai-job-search (fit scoring). Notes de tes
 
 ## Réglages
 
-`config/config.json` : heures de collecte et d'envoi, jours, seuils (`seuils_amis` : note minimale propre à un ami, par id Telegram), nombre d'offres, délais LinkedIn, modèle Mistral.
+`config/config.json` : heures de collecte et d'envoi, jours, seuils, nombre d'offres, délais LinkedIn, modèle Mistral.
+`config/config.local.json` (ignoré par git, lu en plus de `config.json` et fusionné par-dessus) : ce qui est propre à une installation, à copier depuis `config/config.local.exemple.json` : `seuils_amis` (note minimale propre à un ami, par id Telegram) et `ia.local.url` (adresse de l'Ollama de la tour). Sans lui, le bot marche avec le seuil commun et sans IA locale (Mistral/Claude, sinon mots-clés).
 
 ## Développement
 

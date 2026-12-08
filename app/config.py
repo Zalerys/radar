@@ -8,9 +8,24 @@ RACINE = Path(__file__).resolve().parent.parent
 CHEMIN_CONFIG = Path(os.environ.get("CONFIG_FILE", RACINE / "config" / "config.json"))
 
 
+def fusionner(base: dict, ajout: dict) -> dict:
+    """Fusion récursive : les valeurs de `ajout` complètent ou remplacent celles de `base`."""
+    out = dict(base)
+    for k, v in ajout.items():
+        out[k] = fusionner(out[k], v) if isinstance(out.get(k), dict) and isinstance(v, dict) else v
+    return out
+
+
 def charger_config(chemin: Path = CHEMIN_CONFIG) -> dict:
+    """config.json (dans git) + config.local.json à côté (ignoré par git : identifiants Telegram des amis,
+    adresse Tailscale de la tour), fusionné par-dessus s'il existe."""
     with open(chemin, encoding="utf-8") as f:
-        return json.load(f)
+        cfg = json.load(f)
+    local = Path(chemin).with_name(Path(chemin).stem + ".local.json")
+    if local.exists():
+        with open(local, encoding="utf-8") as f:
+            cfg = fusionner(cfg, json.load(f))
+    return cfg
 
 
 class Secrets:

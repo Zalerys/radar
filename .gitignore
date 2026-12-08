@@ -6,3 +6,6 @@ __pycache__/
 .venv/
 data/
 tools/
+
+# configuration locale (identifiants des amis, adresse de la tour) : jamais dans git
+config/config.local.json

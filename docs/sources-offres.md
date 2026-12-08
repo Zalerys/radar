@@ -65,7 +65,7 @@ Essai « chargé de production », Paris, 7 jours : 28 offres ; « chargé de co
 Site WordPress (WP Job Manager) des offres de la culture en Grand Est (`app/sources/emploiculture_ge.py`). Flux RSS public de la recherche : `GET https://emploiculturegrandest.fr/?feed=job_feed&search_keywords=…&posts_per_page=50` ; chaque `<item>` donne titre, lien, date, description complète (`content:encoded`), `job_listing:company`, `job_listing:location` (adresse complète, réduite à « CP Ville »), `job_listing:job_type`. Pas de fiche à lire. Interrogé seulement si la ville de l'ami est dans un département du Grand Est (08, 10, 51, 52, 54, 55, 57, 67, 68, 88).
 Essai « communication », 7 jours : 1 offre (17 sur toute la durée de mise en ligne) : petit volume.
 
-Les deux sites culture ne sont interrogés que pour un profil de la culture : `texte.profil_culture` cherche dans le métier, les autres intitulés et les mots-clés des mots comme culturel, spectacle, théâtre, musée, patrimoine, régisseur, billetterie, publics… (au 27/11 : Zoé oui, Léa non).
+Les deux sites culture ne sont interrogés que pour un profil de la culture : `texte.profil_culture` cherche dans le métier, les autres intitulés et les mots-clés des mots comme culturel, spectacle, théâtre, musée, patrimoine, régisseur, billetterie, publics….
 
 ## Choisir le service public (branché le 27/11/2026)
 

@@ -7,7 +7,6 @@
   "offres_par_envoi": 5,
   "seuil": 60,
   "seuil_mots": 40,
-  "seuils_amis": { "123456789": 50 },
   "candidats_par_ami": 20,
   "garde_offres_jours": 30,
   "linkedin": {
@@ -69,7 +68,7 @@
     "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
   },
   "ia": {
-    "local": { "url": "http://100.x.y.z:11434", "modele": "mistral-small:24b", "attente_max_min": 20, "delai_s": 300 },
+    "local": { "modele": "mistral-small:24b", "attente_max_min": 20, "delai_s": 300 },
     "mistral_jusqu_au": "2026-12-20",
     "mistral": { "modele": "mistral-small-latest" },
     "claude": { "modele": "claude-haiku-4-5" },
