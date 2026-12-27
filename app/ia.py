@@ -44,7 +44,7 @@ def joignable(url: str, attente_max_s: int = 0, pas_s: int = 60, session=None) -
 
 
 def _json(texte: str) -> dict:
-    texte = texte.strip()
+    texte = re.sub(r"<think>.*?</think>", "", texte, flags=re.S).strip()  # bloc de réflexion (Qwen)
     m = re.search(r"\{.*\}", texte, re.S)
     return json.loads(m.group(0) if m else texte)
 
@@ -57,6 +57,7 @@ def demander(fournisseur: str, cle: str, consigne: str, contenu: str, cfg_ia: di
             "model": cfg_ia["local"]["modele"],
             "stream": False,
             "format": "json",
+            "think": False,  # Qwen3.x réfléchit par défaut : inutile ici, et ça rallonge chaque appel
             "keep_alive": "10m",
             "options": {"temperature": 0.2, "num_ctx": 16384},
             "messages": [{"role": "system", "content": consigne}, {"role": "user", "content": contenu}],

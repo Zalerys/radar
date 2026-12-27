@@ -976,5 +976,31 @@ class Planning(unittest.TestCase):
         self.assertIn("a &amp; b", txt)
 
 
+class IaLocale(unittest.TestCase):
+    def test_bloc_reflexion_ignore(self):
+        from app.ia import _json
+        self.assertEqual(_json('<think>je réfléchis {x}</think>\n{"offres": []}'), {"offres": []})
+
+    def test_requete_sans_reflexion_json_et_contexte(self):
+        from app.ia import demander
+
+        class Rep:
+            status_code = 200
+            def json(self):
+                return {"message": {"content": '{"ok": 1}'}}
+
+        class Session:
+            corps = None
+            def post(self, url, timeout=None, json=None):
+                Session.corps = json
+                return Rep()
+
+        cfg = {"local": {"modele": "qwen3.8:27b"}}
+        self.assertEqual(demander("local", "http://x", "c", "u", cfg, Session()), {"ok": 1})
+        self.assertIs(Session.corps["think"], False)
+        self.assertEqual(Session.corps["format"], "json")
+        self.assertEqual(Session.corps["options"]["num_ctx"], 16384)
+
+
 if __name__ == "__main__":
     unittest.main()
