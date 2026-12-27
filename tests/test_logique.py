@@ -217,7 +217,7 @@ class Score(unittest.TestCase):
         cfg = {**CFG, "ia": {**CFG["ia"], "local": {**CFG["ia"]["local"], "url": URL_TOUR}}}
         out = classer([offre(title="Développeur web", key="a")], PROFIL, [("local", URL_TOUR)], cfg, session=s)
         self.assertTrue(s.url.endswith("/api/chat"))
-        self.assertEqual(s.corps["model"], "mistral-small:24b")
+        self.assertEqual(s.corps["model"], "qwen3.8:27b")
         self.assertEqual((out[0]["score"], out[0]["ia"]), (77, True))
 
     def test_mistral_refuse_claude_prend_le_relais(self):
